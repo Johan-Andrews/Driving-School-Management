@@ -1,38 +1,43 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Calendar, Car, Check, Clock, Home, RefreshCw, User, X } from 'lucide-react';
+import { Check, Clock, Home, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../../app/auth/AuthContext.jsx';
 import { formatDateIST } from '../../../shared/utils/format.js';
 import {
   bookLesson,
   cancelLesson,
+  fetchCountdown,
   fetchLessons,
   fetchSchedulingMeta,
   searchSlots,
 } from '../api.js';
-
-function todayIstDate() {
-  return new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
-}
-
-const STATUS_BADGE = {
-  scheduled: 'bg-indigo-100 text-indigo-700',
-  confirmed: 'bg-blue-100 text-blue-700',
-  in_progress: 'bg-amber-100 text-amber-700',
-  completed: 'bg-emerald-100 text-emerald-700',
-  cancelled: 'bg-slate-200 text-slate-600',
-  cancelled_late: 'bg-red-100 text-red-700',
-  no_show: 'bg-red-100 text-red-700',
-  rescheduled: 'bg-slate-100 text-slate-500',
-};
+import {
+  VEHICLE_BADGE,
+  addDays,
+  buildMonthGrid,
+  buildWeekDays,
+  formatIstDayHeading,
+  groupLessonsByIstDate,
+  istDateRangeToUtcSql,
+  shiftMonth,
+  todayIstDate,
+  utcSqlToIstDate,
+} from '../calendarUtils.js';
+import { LessonCalendar } from '../components/LessonCalendar.jsx';
+import { CourseCountdownCard, LessonDetailPanel } from '../components/LessonDetailPanel.jsx';
 
 export function BookLessonPage() {
   const { user } = useAuth();
   const isStaff = user?.role === 'owner' || user?.role === 'office_staff';
   const qc = useQueryClient();
 
+  const initialToday = todayIstDate();
+  const [viewMode, setViewMode] = useState('month');
+  const [anchorDate, setAnchorDate] = useState(initialToday);
+  const [selectedLessonId, setSelectedLessonId] = useState(null);
+
   const [filters, setFilters] = useState({
-    date: todayIstDate(),
+    date: initialToday,
     vehicleType: 'car',
     kind: 'driving',
     prefersFemale: false,
@@ -48,7 +53,28 @@ export function BookLessonPage() {
   const [pickupAddress, setPickupAddress] = useState('');
   const [banner, setBanner] = useState(null);
 
+  // Compute visible calendar date range in UTC SQL for fetching booked lessons
+  const calendarRange = useMemo(() => {
+    if (viewMode === 'month') {
+      const cells = buildMonthGrid(anchorDate);
+      return istDateRangeToUtcSql(cells[0].date, cells[cells.length - 1].date);
+    }
+    const days = buildWeekDays(anchorDate);
+    return istDateRangeToUtcSql(days[0].date, days[6].date);
+  }, [viewMode, anchorDate]);
+
   const metaQ = useQuery({ queryKey: ['scheduling-meta'], queryFn: fetchSchedulingMeta });
+
+  const calendarLessonsQ = useQuery({
+    queryKey: ['scheduling-lessons-calendar', viewMode, calendarRange.from, calendarRange.to],
+    queryFn: () =>
+      fetchLessons({
+        from: calendarRange.from,
+        to: calendarRange.to,
+        limit: 250,
+      }),
+  });
+
   const slotsQ = useQuery({
     queryKey: ['scheduling-slots', filters],
     queryFn: () =>
@@ -62,10 +88,62 @@ export function BookLessonPage() {
         instructorId: filters.instructorId || undefined,
       }),
   });
-  const lessonsQ = useQuery({ queryKey: ['scheduling-lessons'], queryFn: () => fetchLessons({ limit: 30 }) });
+
+  // Fetch active course countdown for the learner being booked (when slot confirmation is open)
+  const countdownLearnerId = isStaff ? selectedLearnerId : user?.role === 'learner' ? '0' : '';
+  const countdownQ = useQuery({
+    queryKey: ['scheduling-countdown', countdownLearnerId],
+    queryFn: () => fetchCountdown(countdownLearnerId),
+    enabled: Boolean(bookingSlot && countdownLearnerId),
+  });
 
   const learners = metaQ.data?.learners || [];
   const cancelWindowHours = metaQ.data?.cancelWindowHours ?? 3;
+  const calendarLessons = calendarLessonsQ.data || [];
+
+  const lessonsByDate = useMemo(() => groupLessonsByIstDate(calendarLessons), [calendarLessons]);
+  const dayLessons = lessonsByDate.get(filters.date) || [];
+
+  const activeEnrollment = useMemo(() => {
+    const list = countdownQ.data || [];
+    return list.find((e) => e.status === 'active') || list[0] || null;
+  }, [countdownQ.data]);
+
+  function handleSelectDate(dateStr) {
+    setFilters((f) => ({ ...f, date: dateStr }));
+    setBookingSlot(null);
+    const list = lessonsByDate.get(dateStr) || [];
+    setSelectedLessonId(list[0]?.id || null);
+    if (viewMode === 'month' && dateStr.slice(0, 7) !== anchorDate.slice(0, 7)) {
+      setAnchorDate(dateStr);
+    }
+  }
+
+  function handleSelectLesson(lesson) {
+    const lessonDate = utcSqlToIstDate(lesson.start_at);
+    if (lessonDate) {
+      setFilters((f) => ({ ...f, date: lessonDate }));
+      if (lessonDate.slice(0, 7) !== anchorDate.slice(0, 7) && viewMode === 'month') {
+        setAnchorDate(lessonDate);
+      }
+    }
+    setSelectedLessonId(lesson.id);
+    setBookingSlot(null);
+  }
+
+  function handlePrev() {
+    setAnchorDate((d) => (viewMode === 'month' ? shiftMonth(d, -1) : addDays(d, -7)));
+  }
+
+  function handleNext() {
+    setAnchorDate((d) => (viewMode === 'month' ? shiftMonth(d, 1) : addDays(d, 7)));
+  }
+
+  function handleToday() {
+    const today = todayIstDate();
+    setAnchorDate(today);
+    handleSelectDate(today);
+  }
 
   const bookMut = useMutation({
     mutationFn: () =>
@@ -83,8 +161,11 @@ export function BookLessonPage() {
     onSuccess: (lesson) => {
       qc.invalidateQueries({ queryKey: ['scheduling-slots'] });
       qc.invalidateQueries({ queryKey: ['scheduling-lessons'] });
+      qc.invalidateQueries({ queryKey: ['scheduling-lessons-calendar'] });
+      qc.invalidateQueries({ queryKey: ['scheduling-countdown'] });
       qc.invalidateQueries({ queryKey: ['daily-board'] });
       setBookingSlot(null);
+      setSelectedLessonId(lesson.id);
       setBanner({
         type: 'ok',
         text: `Booked ${lesson.kind.replace('_', ' ')} lesson for ${formatDateIST(lesson.start_at)}${
@@ -100,6 +181,8 @@ export function BookLessonPage() {
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['scheduling-slots'] });
       qc.invalidateQueries({ queryKey: ['scheduling-lessons'] });
+      qc.invalidateQueries({ queryKey: ['scheduling-lessons-calendar'] });
+      qc.invalidateQueries({ queryKey: ['scheduling-countdown'] });
       qc.invalidateQueries({ queryKey: ['daily-board'] });
       setBanner({
         type: 'ok',
@@ -113,6 +196,7 @@ export function BookLessonPage() {
 
   function openSlot(slot) {
     setBookingSlot(slot);
+    setSelectedLessonId(null);
     setPickInstructorId(slot.availableInstructors[0]?.id ? String(slot.availableInstructors[0].id) : '');
     setPickVehicleId(slot.availableVehicles[0]?.id ? String(slot.availableVehicles[0].id) : '');
     setPickSimulatorId(slot.availableSimulators[0]?.id ? String(slot.availableSimulators[0].id) : '');
@@ -123,13 +207,16 @@ export function BookLessonPage() {
   }
 
   const slots = slotsQ.data?.slots || [];
+  const slotVehicleType = bookingSlot?.kind === 'simulator' ? 'simulator' : filters.vehicleType;
+  const slotVehicleBadge = VEHICLE_BADGE[slotVehicleType] || VEHICLE_BADGE.car;
 
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Book a Lesson</h1>
-        <p className="text-sm text-slate-500">
-          Free 15-minute slots (06:00–20:00 IST). Cancelling less than {cancelWindowHours}h before start still counts toward the course.
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#171717]">Lesson Calendar & Booking</h1>
+        <p className="text-sm text-[#666666]">
+          Pick any day on the monthly or weekly calendar to inspect booked lessons (IST) or reserve a free 15-minute slot
+          (06:00–20:00 IST). Cancelling less than {cancelWindowHours}h before start still counts toward the course.
         </p>
       </div>
 
@@ -137,306 +224,333 @@ export function BookLessonPage() {
         <div
           className={`flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm ${
             banner.type === 'error'
-              ? 'border-red-200 bg-red-50 text-red-700'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              ? 'border-[#F3C5CE] bg-[#FDE8EC] text-[#A30C2A]'
+              : 'border-[#B7E4C7] bg-[#E9F7EF] text-[#1D6F42]'
           }`}
         >
           <span>{banner.text}</span>
-          <button type="button" onClick={() => setBanner(null)} className="font-semibold">×</button>
-        </div>
-      )}
-
-      {/* Search Filters */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 space-y-4">
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <label className="block text-xs font-medium text-slate-600">
-            Date (IST)
-            <input
-              type="date"
-              value={filters.date}
-              onChange={(e) => setFilters((f) => ({ ...f, date: e.target.value }))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-            />
-          </label>
-          <label className="block text-xs font-medium text-slate-600">
-            Lesson Kind
-            <select
-              value={filters.kind}
-              onChange={(e) => setFilters((f) => ({ ...f, kind: e.target.value }))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-            >
-              <option value="driving">Driving (course)</option>
-              <option value="trial">Trial (no enrollment)</option>
-              <option value="refresher">Refresher (60 min)</option>
-              <option value="simulator">Simulator (45 min)</option>
-            </select>
-          </label>
-          <label className="block text-xs font-medium text-slate-600">
-            Vehicle Type
-            <select
-              disabled={filters.kind === 'simulator'}
-              value={filters.vehicleType}
-              onChange={(e) => setFilters((f) => ({ ...f, vehicleType: e.target.value }))}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 disabled:bg-slate-100"
-            >
-              <option value="car">Car (45 min)</option>
-              <option value="scooter">Scooter (30 min)</option>
-            </select>
-          </label>
-          <div className="flex flex-col justify-end gap-1.5 text-sm">
-            <label className="inline-flex items-center gap-2 text-slate-700">
-              <input
-                type="checkbox"
-                checked={filters.prefersFemale}
-                onChange={(e) => setFilters((f) => ({ ...f, prefersFemale: e.target.checked }))}
-                className="rounded border-slate-300 text-indigo-600"
-              />
-              Prefer woman instructor
-            </label>
-            <label className="inline-flex items-center gap-2 text-slate-700">
-              <input
-                type="checkbox"
-                checked={filters.pickupRequired}
-                onChange={(e) => setFilters((f) => ({ ...f, pickupRequired: e.target.checked }))}
-                className="rounded border-slate-300 text-indigo-600"
-              />
-              <Home className="h-3.5 w-3.5 text-slate-400" /> Home pick-up
-            </label>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500">
-          <span>
-            {slotsQ.data ? `${slots.length} free slot(s) · ${slotsQ.data.durationMinutes} min each` : 'Searching…'}
-          </span>
-          <button
-            type="button"
-            onClick={() => slotsQ.refetch()}
-            className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:text-indigo-800"
-          >
-            <RefreshCw className="h-3.5 w-3.5" /> Refresh slots
+          <button type="button" onClick={() => setBanner(null)} className="font-semibold">
+            ×
           </button>
         </div>
-      </div>
+      )}
 
-      {/* Free Slots Grid */}
-      {slotsQ.isLoading ? (
-        <div className="p-4 text-sm text-slate-500">Finding free slots…</div>
-      ) : slotsQ.isError ? (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{slotsQ.error.message}</div>
-      ) : slots.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-          No free slots found for {filters.date}. Try another date or lesson type.
-          {filters.kind === 'simulator' && ' (Staff can add simulator stations under Classes & Sims.)'}
-        </div>
-      ) : (
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {slots.map((slot) => (
-            <button
-              key={slot.startAt}
-              type="button"
-              onClick={() => openSlot(slot)}
-              className={`rounded-xl border p-3 text-left transition active:scale-[0.98] ${
-                bookingSlot?.startAt === slot.startAt
-                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-sm'
-                  : 'border-slate-200 bg-white text-slate-900 hover:border-indigo-400 hover:bg-indigo-50/40'
-              }`}
-            >
-              <div className="flex items-center gap-1.5 font-semibold">
-                <Clock className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                {slot.startTimeIST}–{slot.endTimeIST}
-              </div>
-              <div className={`mt-1 text-xs ${bookingSlot?.startAt === slot.startAt ? 'text-indigo-100' : 'text-slate-500'}`}>
-                {slot.kind === 'simulator'
-                  ? `${slot.availableSimulators.length} sim free`
-                  : `${slot.availableInstructors.length} inst · ${slot.availableVehicles.length} ${slot.vehicleType}`}
-              </div>
-              {slot.matchesFemalePreference && filters.prefersFemale && (
-                <div className={`mt-1 text-[11px] font-medium ${bookingSlot?.startAt === slot.startAt ? 'text-white' : 'text-pink-600'}`}>
-                  Woman instructor free
-                </div>
-              )}
-            </button>
-          ))}
+      {/* Interactive Monthly / Weekly Calendar */}
+      <LessonCalendar
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        anchorDate={anchorDate}
+        selectedDate={filters.date}
+        selectedLessonId={selectedLessonId}
+        lessonsByDate={lessonsByDate}
+        isLoading={calendarLessonsQ.isLoading}
+        onPrev={handlePrev}
+        onNext={handleNext}
+        onToday={handleToday}
+        onSelectDate={handleSelectDate}
+        onSelectLesson={handleSelectLesson}
+      />
+
+      {calendarLessonsQ.isError && (
+        <div className="rounded-lg border border-[#F3C5CE] bg-[#FDE8EC] p-3 text-sm text-[#A30C2A]">
+          Failed to load calendar bookings: {calendarLessonsQ.error.message}
         </div>
       )}
 
-      {/* Confirm Booking Sheet */}
-      {bookingSlot && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            bookMut.mutate();
-          }}
-          className="rounded-xl border-2 border-indigo-600 bg-white p-5 shadow-md space-y-4"
-        >
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold text-slate-900">
-                Confirm {bookingSlot.kind} — {filters.date} · {bookingSlot.startTimeIST}–{bookingSlot.endTimeIST} IST
-              </h2>
-              <p className="text-xs text-slate-500">Protected against double-booking at the database level.</p>
+      {/* Selected Day Details + Free Slot Booking */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Left: Booked Lessons & Full Details for Selected Day */}
+        <div className="lg:col-span-5">
+          <LessonDetailPanel
+            selectedDate={filters.date}
+            dayLessons={dayLessons}
+            selectedLessonId={selectedLessonId}
+            onSelectLesson={handleSelectLesson}
+            onCancelLesson={(id) => cancelMut.mutate(id)}
+            isCancelling={cancelMut.isPending}
+          />
+        </div>
+
+        {/* Right: Slot Search Filters, Free Slots Grid, and Confirm Booking Sheet */}
+        <div className="space-y-4 lg:col-span-7">
+          <div className="rounded-2xl bg-white p-4 edrive-card-shadow shadow-sm space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#171717]">
+                Available Slots — {formatIstDayHeading(filters.date)}
+              </h3>
+              <button
+                type="button"
+                onClick={() => slotsQ.refetch()}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#C81035] hover:text-[#A30C2A]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Refresh slots
+              </button>
             </div>
-            <button type="button" onClick={() => setBookingSlot(null)} className="text-slate-400 hover:text-slate-700">
-              <X className="h-5 w-5" />
-            </button>
-          </div>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {isStaff && (
-              <label className="block text-xs font-medium text-slate-600">
-                Learner
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-medium text-[#666666]">
+                Lesson Kind
                 <select
-                  required
-                  value={selectedLearnerId}
+                  value={filters.kind}
                   onChange={(e) => {
-                    setSelectedLearnerId(e.target.value);
-                    const found = learners.find((l) => String(l.id) === e.target.value);
-                    if (found) setPickupAddress(found.pickup_address || found.address_line || '');
+                    setBookingSlot(null);
+                    setFilters((f) => ({ ...f, kind: e.target.value }));
                   }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
                 >
-                  <option value="">Select learner…</option>
-                  {learners.map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.full_name} {l.course_name ? `(${l.course_name})` : '(prospect)'}
-                    </option>
-                  ))}
+                  <option value="driving">Driving (course)</option>
+                  <option value="trial">Trial (no enrollment)</option>
+                  <option value="refresher">Refresher (60 min)</option>
+                  <option value="simulator">Simulator (45 min)</option>
                 </select>
               </label>
-            )}
 
-            {bookingSlot.kind === 'simulator' ? (
-              <label className="block text-xs font-medium text-slate-600">
-                Simulator Station
+              <label className="block text-xs font-medium text-[#666666]">
+                Vehicle Type
                 <select
-                  required
-                  value={pickSimulatorId}
-                  onChange={(e) => setPickSimulatorId(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+                  disabled={filters.kind === 'simulator'}
+                  value={filters.vehicleType}
+                  onChange={(e) => {
+                    setBookingSlot(null);
+                    setFilters((f) => ({ ...f, vehicleType: e.target.value }));
+                  }}
+                  className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717] disabled:bg-[#F3EFED]"
                 >
-                  {bookingSlot.availableSimulators.map((s) => (
-                    <option key={s.id} value={s.id}>{s.name}</option>
-                  ))}
+                  <option value="car">Car (45 min)</option>
+                  <option value="scooter">Scooter (30 min)</option>
                 </select>
               </label>
+
+              <div className="flex flex-col justify-end gap-1.5 text-xs font-medium">
+                <label className="inline-flex items-center gap-2 text-[#555555]">
+                  <input
+                    type="checkbox"
+                    checked={filters.prefersFemale}
+                    onChange={(e) => setFilters((f) => ({ ...f, prefersFemale: e.target.checked }))}
+                    className="rounded border-[#E6DCD7] text-[#C81035]"
+                  />
+                  Prefer woman instructor
+                </label>
+                <label className="inline-flex items-center gap-2 text-[#555555]">
+                  <input
+                    type="checkbox"
+                    checked={filters.pickupRequired}
+                    onChange={(e) => setFilters((f) => ({ ...f, pickupRequired: e.target.checked }))}
+                    className="rounded border-[#E6DCD7] text-[#C81035]"
+                  />
+                  <Home className="h-3.5 w-3.5 text-[#888888]" /> Home pick-up
+                </label>
+              </div>
+            </div>
+
+            <div className="border-t border-[#F5ECE8] pt-2 text-xs text-[#666666]">
+              {slotsQ.data
+                ? `${slots.length} free slot(s) · ${slotsQ.data.durationMinutes} min each`
+                : 'Searching free slots…'}
+            </div>
+
+            {/* Free Slots Grid */}
+            {slotsQ.isLoading ? (
+              <div className="py-4 text-sm text-[#666666]">Finding free slots…</div>
+            ) : slotsQ.isError ? (
+              <div className="rounded-lg bg-[#FDE8EC] p-3 text-sm text-[#A30C2A]">{slotsQ.error.message}</div>
+            ) : slots.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-[#E6DCD7] bg-[#FFFDFC] p-6 text-center text-sm text-[#666666]">
+                No free slots found for {filters.date}. Try selecting another date on the calendar or changing filters.
+                {filters.kind === 'simulator' && ' (Staff can add simulator stations under Classes & Sims.)'}
+              </div>
             ) : (
-              <>
-                <label className="block text-xs font-medium text-slate-600">
-                  Instructor
-                  <select
-                    required
-                    value={pickInstructorId}
-                    onChange={(e) => setPickInstructorId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  >
-                    {bookingSlot.availableInstructors.map((i) => (
-                      <option key={i.id} value={i.id}>
-                        {i.name} ({i.gender})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs font-medium text-slate-600">
-                  Vehicle
-                  <select
-                    required
-                    value={pickVehicleId}
-                    onChange={(e) => setPickVehicleId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                  >
-                    {bookingSlot.availableVehicles.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.fleetNo} ({v.transmission})
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </>
-            )}
-
-            {filters.pickupRequired && (
-              <label className="block text-xs font-medium text-slate-600 sm:col-span-2 lg:col-span-3">
-                Pick-up Address
-                <input
-                  value={pickupAddress}
-                  onChange={(e) => setPickupAddress(e.target.value)}
-                  placeholder="Enter Pune pick-up address"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
-                />
-              </label>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setBookingSlot(null)}
-              className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={bookMut.isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
-            >
-              <Check className="h-4 w-4" /> Confirm Booking
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Upcoming & Recent Lessons */}
-      <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-          <Calendar className="h-4 w-4 text-indigo-600" /> {isStaff ? 'Scheduled & Recent Lessons' : 'My Lessons'}
-        </div>
-        {lessonsQ.isLoading ? (
-          <p className="text-sm text-slate-500">Loading lessons…</p>
-        ) : (lessonsQ.data || []).length === 0 ? (
-          <p className="text-sm text-slate-400">No lessons yet.</p>
-        ) : (
-          <div className="divide-y divide-slate-100">
-            {lessonsQ.data.map((l) => (
-              <div key={l.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2 font-medium text-slate-900">
-                    <span>{formatDateIST(l.start_at)}</span>
-                    <span className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_BADGE[l.status] || 'bg-slate-100'}`}>
-                      {l.status.replace('_', ' ')}
-                    </span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs capitalize text-slate-600">{l.kind.replace('_', ' ')}</span>
-                    {l.is_extra === 1 && (
-                      <span className="rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-800">Extra</span>
-                    )}
-                  </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-slate-500">
-                    <span className="inline-flex items-center gap-1"><User className="h-3 w-3" /> {l.learner_name}</span>
-                    {l.instructor_name && <span>Inst: {l.instructor_name}</span>}
-                    {l.fleet_no && <span className="inline-flex items-center gap-1"><Car className="h-3 w-3" /> {l.fleet_no}</span>}
-                    {l.lessons_included != null && (
-                      <span className="font-medium text-indigo-600">
-                        Course: {l.lessons_used}/{l.lessons_included} used
-                      </span>
-                    )}
-                  </div>
-                </div>
-                {['scheduled', 'confirmed'].includes(l.status) && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
+                {slots.map((slot) => (
                   <button
+                    key={slot.startAt}
                     type="button"
-                    onClick={() => cancelMut.mutate(l.id)}
-                    disabled={cancelMut.isPending}
-                    className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
+                    onClick={() => openSlot(slot)}
+                    className={`rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
+                      bookingSlot?.startAt === slot.startAt
+                        ? 'border-[#C81035] bg-[#C81035] text-white shadow-sm'
+                        : 'border-[#F2E9E5] bg-white text-[#171717] hover:border-[#C81035] hover:bg-[#FCE6DC]/40'
+                    }`}
                   >
-                    Cancel
+                    <div className="flex items-center gap-1 text-xs font-semibold">
+                      <Clock className="h-3.5 w-3.5 shrink-0 opacity-75" />
+                      {slot.startTimeIST}–{slot.endTimeIST}
+                    </div>
+                    <div
+                      className={`mt-1 text-[11px] ${
+                        bookingSlot?.startAt === slot.startAt ? 'text-[#FCE6DC]' : 'text-[#666666]'
+                      }`}
+                    >
+                      {slot.kind === 'simulator'
+                        ? `${slot.availableSimulators.length} sim free`
+                        : `${slot.availableInstructors.length} inst · ${slot.availableVehicles.length} ${slot.vehicleType}`}
+                    </div>
+                    {slot.matchesFemalePreference && filters.prefersFemale && (
+                      <div
+                        className={`mt-0.5 text-[10px] font-medium ${
+                          bookingSlot?.startAt === slot.startAt ? 'text-white' : 'text-[#C81035]'
+                        }`}
+                      >
+                        Woman inst free
+                      </div>
+                    )}
                   </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Confirm Booking Sheet (with live Course Countdown & Pickup Info) */}
+          {bookingSlot && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                bookMut.mutate();
+              }}
+              className="rounded-2xl border-2 border-[#C81035] bg-white p-5 edrive-card-shadow-md space-y-4"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-bold text-[#171717]">
+                      Confirm {bookingSlot.kind} — {bookingSlot.startTimeIST}–{bookingSlot.endTimeIST} IST
+                    </h2>
+                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${slotVehicleBadge.classes}`}>
+                      {slotVehicleBadge.label}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#666666]">
+                    {formatIstDayHeading(filters.date)} · {bookingSlot.durationMinutes} min · Double-booking protected
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setBookingSlot(null)}
+                  className="text-[#888888] hover:text-[#555555]"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+
+              {/* Learner Course Countdown Preview */}
+              {bookingSlot.kind !== 'trial' && activeEnrollment && (
+                <CourseCountdownCard
+                  courseName={activeEnrollment.course_name}
+                  lessonsUsed={activeEnrollment.lessons_used}
+                  lessonsIncluded={activeEnrollment.lessons_included}
+                  lessonsRemaining={activeEnrollment.lessons_remaining}
+                  extraLessonsTaken={activeEnrollment.extra_lessons_taken}
+                />
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                {isStaff && (
+                  <label className="block text-xs font-medium text-[#666666] sm:col-span-2">
+                    Learner
+                    <select
+                      required
+                      value={selectedLearnerId}
+                      onChange={(e) => {
+                        setSelectedLearnerId(e.target.value);
+                        const found = learners.find((l) => String(l.id) === e.target.value);
+                        if (found) setPickupAddress(found.pickup_address || found.address_line || '');
+                      }}
+                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                    >
+                      <option value="">Select learner…</option>
+                      {learners.map((l) => (
+                        <option key={l.id} value={l.id}>
+                          {l.full_name} {l.course_name ? `(${l.course_name})` : '(prospect)'}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+
+                {bookingSlot.kind === 'simulator' ? (
+                  <label className="block text-xs font-medium text-[#666666] sm:col-span-2">
+                    Simulator Station
+                    <select
+                      required
+                      value={pickSimulatorId}
+                      onChange={(e) => setPickSimulatorId(e.target.value)}
+                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                    >
+                      {bookingSlot.availableSimulators.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : (
+                  <>
+                    <label className="block text-xs font-medium text-[#666666]">
+                      Instructor
+                      <select
+                        required
+                        value={pickInstructorId}
+                        onChange={(e) => setPickInstructorId(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                      >
+                        {bookingSlot.availableInstructors.map((i) => (
+                          <option key={i.id} value={i.id}>
+                            {i.name} ({i.gender})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-xs font-medium text-[#666666]">
+                      Vehicle / Fleet No.
+                      <select
+                        required
+                        value={pickVehicleId}
+                        onChange={(e) => setPickVehicleId(e.target.value)}
+                        className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                      >
+                        {bookingSlot.availableVehicles.map((v) => (
+                          <option key={v.id} value={v.id}>
+                            {v.fleetNo} ({v.transmission})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  </>
+                )}
+
+                {filters.pickupRequired && (
+                  <label className="block text-xs font-medium text-[#666666] sm:col-span-2">
+                    Pick-up Address
+                    <input
+                      value={pickupAddress}
+                      onChange={(e) => setPickupAddress(e.target.value)}
+                      placeholder="Enter Pune pick-up address"
+                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                    />
+                  </label>
                 )}
               </div>
-            ))}
-          </div>
-        )}
+
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setBookingSlot(null)}
+                  className="rounded-lg border border-[#E6DCD7] px-4 py-2 text-sm font-medium text-[#555555] hover:bg-[#FFFDFC]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={bookMut.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C81035] px-5 py-2 text-sm font-semibold text-white hover:bg-[#A30C2A] disabled:opacity-60"
+                >
+                  <Check className="h-4 w-4" /> Confirm Booking
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
       </div>
     </div>
   );
 }
-

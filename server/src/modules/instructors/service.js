@@ -1,5 +1,5 @@
-import * as learnersPublic from '../learners/public.js';
-import { AppError, badRequest, forbidden, notFound } from '../../shared/errors.js';
+import { createUser as createUserAccount } from '../users/public.js';
+import { badRequest, forbidden, notFound } from '../../shared/errors.js';
 import * as repo from './repo.js';
 
 export function listInstructors(query, user) {
@@ -25,25 +25,17 @@ export function createInstructor(body) {
   let userId = body.userId;
 
   if (!userId) {
-    if (typeof learnersPublic.createUser === 'function') {
-      if (!body.fullName || !body.phone || !body.password) {
-        throw badRequest('fullName, phone, and password are required when userId is not provided');
-      }
-      const created = learnersPublic.createUser({
-        role: 'instructor',
-        fullName: body.fullName,
-        phone: body.phone,
-        email: body.email || null,
-        password: body.password,
-      });
-      userId = created?.id;
-    } else {
-      throw new AppError(
-        501,
-        'USER_CONTRACT_NOT_READY',
-        'Member A has not yet exported createUser() from learners/public.js. Pass an existing instructor userId to link a profile.'
-      );
+    if (!body.fullName || !body.phone || !body.password) {
+      throw badRequest('fullName, phone, and password are required when userId is not provided');
     }
+    const created = createUserAccount({
+      role: 'instructor',
+      fullName: body.fullName,
+      phone: body.phone,
+      email: body.email || null,
+      password: body.password,
+    });
+    userId = created?.id;
   }
 
   const user = repo.getUserById(userId);

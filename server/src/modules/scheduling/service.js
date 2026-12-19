@@ -455,11 +455,23 @@ export function cancelLesson(id, body, user) {
     changedBy: user.id,
   });
 
+  // Charge extra lesson if cancelled inside the late-cancel window (still counts toward course)
+  let extraCharge = null;
+  if (
+    existing.is_extra === 1 &&
+    existing.enrollment_id &&
+    newStatus === 'cancelled_late' &&
+    typeof billingPublic.createExtraLessonCharge === 'function'
+  ) {
+    extraCharge = billingPublic.createExtraLessonCharge(id);
+  }
+
   return {
     lesson: updated,
     countsTowardCourse: newStatus === 'cancelled_late',
     cancelWindowHours,
     hoursBeforeStart: Number(hoursUntil.toFixed(2)),
+    extraCharge,
   };
 }
 
@@ -476,16 +488,16 @@ export function updateLessonStatus(id, { status }, user) {
 
   const updated = repo.updateLesson(id, { status });
 
+  const wasBillable = ['completed', 'no_show', 'cancelled_late'].includes(existing.status);
   let extraCharge = null;
-  if (existing.is_extra === 1 && ['completed', 'no_show'].includes(status)) {
-    if (typeof billingPublic.createExtraLessonCharge === 'function') {
-      extraCharge = billingPublic.createExtraLessonCharge(id);
-    } else {
-      extraCharge = {
-        billed: false,
-        reason: 'Member C has not yet exported createExtraLessonCharge() from billing/public.js',
-      };
-    }
+  if (
+    existing.is_extra === 1 &&
+    existing.enrollment_id &&
+    !wasBillable &&
+    ['completed', 'no_show'].includes(status) &&
+    typeof billingPublic.createExtraLessonCharge === 'function'
+  ) {
+    extraCharge = billingPublic.createExtraLessonCharge(id);
   }
 
   return { lesson: updated, extraCharge };
@@ -788,7 +800,8 @@ export function createTestDayLesson({ learnerId, appointmentId = null, startAt, 
       pickupRequired: false,
       bookedBy: actorId,
     });
-    return { lesson, appointmentId };
+    // Return lesson fields at top level so Member A's licence module can link test_lesson_id via res.id
+    return { ...lesson, appointmentId };
   } catch (err) {
     throw mapDbError(err);
   }
