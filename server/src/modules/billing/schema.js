@@ -12,6 +12,12 @@ export const createRefundSchema = z.object({
   reason: z.string().optional(),
 });
 
+export const createInvoiceFeeSchema = z.object({
+  itemType: z.enum(['government_fee', 'licence_service_fee', 'other']),
+  description: z.string().min(1),
+  amountPaise: z.number().int().nonnegative(),
+});
+
 export const createPaymentSchema = z.object({
   amountPaise: z.number().int().positive(),
   method: z.enum(['cash', 'card', 'upi', 'bank_transfer', 'cheque']),

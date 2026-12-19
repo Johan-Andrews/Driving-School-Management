@@ -7,6 +7,7 @@ import {
   createPaymentSchema,
   createPaymentScheduleSchema,
   createRefundSchema,
+  createInvoiceFeeSchema,
 } from './schema.js';
 import * as service from './service.js';
 
@@ -32,8 +33,24 @@ router.post('/payments/:paymentId/refunds', requireAuth, requireRole('owner', 'o
   return created(res, service.createRefund(Number(req.params.paymentId), req.body, req.user.id));
 });
 
+router.post('/refresher-lessons/:lessonId', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
+  return created(res, service.createRefresherCharge(Number(req.params.lessonId), req.user.id));
+});
+
 router.post('/extra-lessons/:lessonId', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
   return created(res, service.createExtraLessonCharge(Number(req.params.lessonId), req.user.id));
+});
+
+router.post('/invoices/:invoiceId/fees', requireAuth, requireRole('owner', 'office_staff'), validate(createInvoiceFeeSchema), (req, res) => {
+  return created(res, service.addInvoiceFee(Number(req.params.invoiceId), req.body));
+});
+
+router.get('/invoices/:invoiceId', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
+  return ok(res, service.getInvoiceDetail(Number(req.params.invoiceId)));
+});
+
+router.get('/invoices-overdue', requireAuth, requireRole('owner', 'office_staff'), (_req, res) => {
+  return ok(res, service.listOverdueInvoices());
 });
 
 router.get('/learners/:learnerId/balance', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {

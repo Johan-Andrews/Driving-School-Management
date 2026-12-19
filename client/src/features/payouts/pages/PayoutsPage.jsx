@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { calculatePayout } from '../api.js';
+import { calculatePayout, setPayoutStatus } from '../api.js';
 
 export default function PayoutsPage() {
   const [instructorId, setInstructorId] = useState('');
@@ -28,7 +28,13 @@ export default function PayoutsPage() {
         <label>Period end<input type="date" value={periodEnd} onChange={(event) => setPeriodEnd(event.target.value)} /></label>
         <button type="submit">Calculate</button>
       </form>
-      {payout && <p>{payout.total_minutes} minutes, Rs {(payout.net_paise / 100).toFixed(2)}, {payout.status}</p>}
+      {payout && (
+        <section>
+          <p>{payout.total_minutes} minutes, Rs {(payout.net_paise / 100).toFixed(2)}, {payout.status}</p>
+          {payout.status === 'draft' && <button type="button" onClick={async () => setPayout(await setPayoutStatus(payout.id, 'approved'))}>Approve</button>}
+          {payout.status === 'approved' && <button type="button" onClick={async () => setPayout(await setPayoutStatus(payout.id, 'paid'))}>Mark paid</button>}
+        </section>
+      )}
     </main>
   );
 }
