@@ -22,11 +22,13 @@ router.post('/', requireRole('owner', 'office_staff'), validate(createLearnerSch
 
 router.get('/:id', ctrl.getLearner);
 router.patch('/:id', requireRole('owner', 'office_staff'), validate(updateLearnerSchema), ctrl.updateLearner);
+router.delete('/:id', requireRole('owner', 'office_staff'), ctrl.deleteLearner);
 router.get('/:id/history', ctrl.getLearnerHistory);
 
 router.post('/:id/documents', requireRole('owner', 'office_staff'), validate(uploadDocumentSchema), ctrl.uploadDocument);
 router.get('/:id/documents/:docId/file', ctrl.downloadDocument);
 router.patch('/:id/documents/:docId/verify', requireRole('owner', 'office_staff'), ctrl.verifyDocument);
+router.delete('/:id/documents/:docId', requireRole('owner', 'office_staff'), ctrl.deleteDocument);
 
 router.post('/:id/guardians', requireRole('owner', 'office_staff'), validate(linkGuardianSchema), ctrl.linkGuardian);
 router.delete('/:id/guardians/:guardianId', requireRole('owner', 'office_staff'), ctrl.unlinkGuardian);

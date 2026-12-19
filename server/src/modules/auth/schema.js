@@ -32,3 +32,16 @@ export const registerSchema = z
     message: 'Either email or phone is required',
     path: ['email'],
   });
+
+export const updateProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2, 'Full name is required').max(120),
+    email: z.string().trim().email('Enter a valid email').optional().or(z.literal('')).nullable(),
+    phone: z.string().trim().min(8, 'Enter a valid phone number').max(20).optional().or(z.literal('')).nullable(),
+    area: z.string().trim().max(100).optional().or(z.literal('')).nullable(),
+    pickupAddress: z.string().trim().max(200).optional().or(z.literal('')).nullable(),
+  })
+  .refine((d) => Boolean(d.email || d.phone), {
+    message: 'Either email or phone is required',
+    path: ['email'],
+  });

@@ -101,3 +101,53 @@ export function registerUserTx({
     return { user, learnerId, guardianId, linkedLearnerId };
   })();
 }
+
+export function getProfileByUserId(userId) {
+  const db = getDb();
+  const user = db
+    .prepare(
+      `SELECT id, role, full_name, email, phone, is_active, last_login_at, created_at, updated_at
+       FROM users WHERE id = ?`
+    )
+    .get(Number(userId));
+  if (!user) return null;
+
+  let learner = null;
+  if (user.role === 'learner') {
+    learner =
+      db
+        .prepare('SELECT id, learner_code, area, pickup_address, status FROM learners WHERE user_id = ?')
+        .get(user.id) || null;
+  }
+
+  return { ...user, learner };
+}
+
+export function updateProfileTx(userId, { fullName, email = null, phone = null, area, pickupAddress }) {
+  const db = getDb();
+  const now = utcNowSql();
+
+  return db.transaction(() => {
+    db.prepare(
+      `UPDATE users SET full_name = ?, email = ?, phone = ?, updated_at = ? WHERE id = ?`
+    ).run(fullName, email || null, phone || null, now, Number(userId));
+
+    const user = db.prepare('SELECT role FROM users WHERE id = ?').get(Number(userId));
+    if (user?.role === 'learner') {
+      const sets = ['full_name = ?', 'email = ?', 'phone = ?', 'updated_at = ?'];
+      const params = [fullName, email || null, phone || null, now];
+      if (area !== undefined) {
+        sets.push('area = ?');
+        params.push(area || null);
+      }
+      if (pickupAddress !== undefined) {
+        sets.push('pickup_address = ?');
+        params.push(pickupAddress || null);
+      }
+      params.push(Number(userId));
+      db.prepare(`UPDATE learners SET ${sets.join(', ')} WHERE user_id = ?`).run(...params);
+    }
+
+    return getProfileByUserId(userId);
+  })();
+}

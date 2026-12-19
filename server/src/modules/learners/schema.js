@@ -35,6 +35,7 @@ export const createLearnerSchema = z.object({
   pincode: z.string().trim().max(12).optional().nullable(),
   pickupAddress: z.string().trim().max(200).optional().nullable(),
   wantsVehicle: z.enum(['scooter', 'car']).optional().or(z.literal('')).nullable(),
+  wantsVehicles: z.array(z.enum(['scooter', 'car'])).optional(),
   hasLearnerLicence: z.boolean().optional().default(false),
   prefersFemaleInstructor: z.boolean().optional().default(false),
   preferredSlotNote: z.string().trim().max(200).optional().nullable(),
@@ -46,8 +47,10 @@ export const createLearnerSchema = z.object({
 export const updateLearnerSchema = createLearnerSchema.partial();
 
 export const uploadDocumentSchema = z.object({
-  docType: z.enum(docTypes),
-  docNumber: z.string().trim().max(80).optional().nullable(),
+  docType: z.enum(docTypes).optional().default('other'),
+  docNumber: z.string().trim().max(120).optional().nullable(),
+  fileName: z.string().trim().max(160).optional().nullable(),
+  replaceDocId: z.coerce.number().int().positive().optional().nullable(),
   expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')).nullable(),
   fileDataUrl: z.string().min(20),
 });

@@ -13,6 +13,8 @@ const ALLOWED_MIME_EXT = {
   'image/jpg': 'jpg',
   'image/webp': 'webp',
   'application/pdf': 'pdf',
+  'application/msword': 'doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'docx',
 };
 
 const MAX_BYTES = 5 * 1024 * 1024; // 5 MB

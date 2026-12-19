@@ -28,6 +28,10 @@ Manages learner profiles (deduped by unique phone), documents (stored outside we
 ### `PATCH /api/v1/learners/:id`
 - Roles: `owner`, `office_staff`
 
+### `DELETE /api/v1/learners/:id`
+- Roles: `owner`, `office_staff`
+- Deletes a learner (and their enquiries/documents/guardian links). Returns `409 CANNOT_DELETE_LEARNER` if the learner already has enrollments, lessons, invoices, payments, or licence records.
+
 ### `GET /api/v1/learners/:id/history`
 - Roles: staff/instructor, own `learner`, or linked `guardian`.
 - Returns `{ learner, guardians, documents, enquiries, enrollments, lessons, licenceApplications, invoices, balance, progress, readiness }`.
@@ -35,10 +39,14 @@ Manages learner profiles (deduped by unique phone), documents (stored outside we
 
 ### `POST /api/v1/learners/:id/documents`
 - Roles: `owner`, `office_staff`
-- Body: `{ docType, docNumber?, expiresOn?, fileDataUrl }` (PNG/JPG/WEBP/PDF base64 data URL, max 5 MB)
+- Body: `{ docType?, docNumber?, fileName?, replaceDocId?, expiresOn?, fileDataUrl }` (PDF, DOC, DOCX, PNG, JPG, WEBP base64 data URL, max 5 MB)
 
 ### `GET /api/v1/learners/:id/documents/:docId/file`
-- Streams uploaded file with ownership check.
+- Streams uploaded file with ownership check (`?download=1` triggers attachment download).
+
+### `DELETE /api/v1/learners/:id/documents/:docId`
+- Roles: `owner`, `office_staff`
+- Deletes the document record and removes the file from `server/uploads/learner-docs/`.
 
 ### `PATCH /api/v1/learners/:id/documents/:docId/verify`
 - Roles: `owner`, `office_staff`

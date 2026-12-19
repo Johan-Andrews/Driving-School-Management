@@ -13,10 +13,13 @@ export const fetchLearner = (id) => apiFetch(`/learners/${id}`);
 export const fetchLearnerHistory = (id) => apiFetch(`/learners/${id}/history`);
 export const createLearner = (payload) => apiFetch('/learners', { method: 'POST', body: payload });
 export const updateLearner = (id, payload) => apiFetch(`/learners/${id}`, { method: 'PATCH', body: payload });
+export const deleteLearner = (id) => apiFetch(`/learners/${id}`, { method: 'DELETE' });
 export const uploadLearnerDoc = (id, payload) =>
   apiFetch(`/learners/${id}/documents`, { method: 'POST', body: payload });
 export const verifyLearnerDoc = (learnerId, docId) =>
   apiFetch(`/learners/${learnerId}/documents/${docId}/verify`, { method: 'PATCH' });
+export const deleteLearnerDoc = (learnerId, docId) =>
+  apiFetch(`/learners/${learnerId}/documents/${docId}`, { method: 'DELETE' });
 export const linkLearnerGuardian = (id, payload) =>
   apiFetch(`/learners/${id}/guardians`, { method: 'POST', body: payload });
 export const unlinkLearnerGuardian = (learnerId, guardianId) =>

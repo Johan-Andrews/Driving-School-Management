@@ -404,4 +404,75 @@ describe('Member A modules: auth, users, learners, enquiries, enrollments, licen
     const learnerAgent = await loginAs(app, 'aarav@example.com');
     expect((await learnerAgent.get('/api/v1/users/instructors')).status).toBe(403);
   });
+
+  it('allows any logged-in user to view and update their own basic profile', async () => {
+    const staff = await loginAs(app, 'office@firstgear.in');
+    const getRes = await staff.get('/api/v1/auth/profile');
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.data.email).toBe('office@firstgear.in');
+
+    const patchRes = await staff.patch('/api/v1/auth/profile').send({
+      fullName: 'Sneha Joshi-Patil',
+      email: 'office@firstgear.in',
+      phone: '9822000099',
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.user.fullName).toBe('Sneha Joshi-Patil');
+    expect(patchRes.body.data.profile.phone).toBe('9822000099');
+  });
+
+  it('supports selecting multiple vehicles for a new learner and deleting learners safely', async () => {
+    const staff = await loginAs(app, 'office@firstgear.in');
+
+    const createRes = await staff.post('/api/v1/learners').send({
+      fullName: 'Multi Vehicle Learner',
+      phone: '9822098765',
+      wantsVehicles: ['car', 'scooter'],
+    });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.wants_vehicle).toBe('car');
+
+    // Deleting a learner with existing enrollments/lessons must be blocked with 409
+    const blockedDel = await staff.delete('/api/v1/learners/1');
+    expect(blockedDel.status).toBe(409);
+    expect(blockedDel.body.error.code).toBe('CANNOT_DELETE_LEARNER');
+
+    // Deleting a fresh prospect learner succeeds
+    const delRes = await staff.delete(`/api/v1/learners/${createRes.body.data.id}`);
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.data.deleted).toBe(true);
+  });
+
+  it('supports uploading PDF/DOCX documents, replacing, downloading, and deleting from learners', async () => {
+    const staff = await loginAs(app, 'office@firstgear.in');
+    const pdfDataUrl = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 test').toString('base64');
+    const docxDataUrl =
+      'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,' +
+      Buffer.from('PK-docx-test').toString('base64');
+
+    const up1 = await staff.post('/api/v1/learners/1/documents').send({
+      fileName: 'aarav_form.pdf',
+      fileDataUrl: pdfDataUrl,
+    });
+    expect(up1.status).toBe(201);
+    expect(up1.body.data.doc_number).toBe('aarav_form.pdf');
+
+    // Replace with DOCX
+    const up2 = await staff.post('/api/v1/learners/1/documents').send({
+      fileName: 'aarav_updated.docx',
+      replaceDocId: up1.body.data.id,
+      fileDataUrl: docxDataUrl,
+    });
+    expect(up2.status).toBe(201);
+    expect(up2.body.data.doc_number).toBe('aarav_updated.docx');
+
+    // Download works
+    const dl = await staff.get(`/api/v1/learners/1/documents/${up2.body.data.id}/file?download=1`);
+    expect(dl.status).toBe(200);
+
+    // Delete removes record and file
+    const del = await staff.delete(`/api/v1/learners/1/documents/${up2.body.data.id}`);
+    expect(del.status).toBe(200);
+    expect(del.body.data.deleted).toBe(true);
+  });
 });

@@ -1,6 +1,11 @@
 import { getDb } from '../../config/db.js';
 import { utcNowSql } from '../../shared/time.js';
 
+function hasWantsVehiclesCol(db) {
+  const cols = db.prepare('PRAGMA table_info(learners)').all();
+  return cols.some((c) => c.name === 'wants_vehicles');
+}
+
 export function listLearners({ q, status, limit = 25, offset = 0 }) {
   const db = getDb();
   const where = [];
@@ -18,11 +23,15 @@ export function listLearners({ q, status, limit = 25, offset = 0 }) {
 
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
   const total = db.prepare(`SELECT COUNT(*) AS cnt FROM learners ${clause}`).get(...params).cnt;
+  const multiCol = hasWantsVehiclesCol(db) ? ', wants_vehicles' : '';
   const rows = db
     .prepare(
       `SELECT id, learner_code, user_id, status, full_name, date_of_birth, gender, phone,
-              whatsapp_phone, email, area, city, wants_vehicle, has_learner_licence,
-              prefers_female_instructor, created_at, updated_at
+              whatsapp_phone, email, area, city, wants_vehicle${multiCol}, has_learner_licence,
+              prefers_female_instructor, created_at, updated_at,
+              (SELECT d.id FROM learner_documents d WHERE d.learner_id = learners.id ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1) AS latest_doc_id,
+              (SELECT COALESCE(d.doc_number, d.file_url) FROM learner_documents d WHERE d.learner_id = learners.id ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1) AS latest_doc_name,
+              (SELECT COUNT(*) FROM learner_documents d WHERE d.learner_id = learners.id) AS docs_count
        FROM learners ${clause}
        ORDER BY created_at DESC, id DESC
        LIMIT ? OFFSET ?`
@@ -70,14 +79,23 @@ export function isGuardianOfLearner(userId, learnerId) {
 export function insertLearner(data) {
   const db = getDb();
   const now = utcNowSql();
+  const vehiclesList = Array.isArray(data.wantsVehicles) && data.wantsVehicles.length > 0
+    ? [...new Set(data.wantsVehicles)]
+    : data.wantsVehicle
+    ? [data.wantsVehicle]
+    : [];
+  const primaryVehicle = vehiclesList[0] || null;
+  const multiVehicles = vehiclesList.length ? vehiclesList.join(',') : null;
+  const useMulti = hasWantsVehiclesCol(db);
+
   const info = db
     .prepare(
       `INSERT INTO learners (
          user_id, status, full_name, date_of_birth, gender, phone, whatsapp_phone, email,
-         occupation, address_line, area, city, pincode, pickup_address, wants_vehicle,
+         occupation, address_line, area, city, pincode, pickup_address, wants_vehicle${useMulti ? ', wants_vehicles' : ''},
          has_learner_licence, prefers_female_instructor, preferred_slot_note,
          emergency_contact_name, emergency_contact_phone, notes, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?${useMulti ? ', ?' : ''}, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .run(
       data.userId || null,
@@ -94,7 +112,8 @@ export function insertLearner(data) {
       data.city || 'Pune',
       data.pincode || null,
       data.pickupAddress || null,
-      data.wantsVehicle || null,
+      primaryVehicle,
+      ...(useMulti ? [multiVehicles] : []),
       data.hasLearnerLicence ? 1 : 0,
       data.prefersFemaleInstructor ? 1 : 0,
       data.preferredSlotNote || null,
@@ -105,6 +124,31 @@ export function insertLearner(data) {
       now
     );
   return getLearnerById(info.lastInsertRowid);
+}
+
+export function getLearnerDependencies(learnerId) {
+  const db = getDb();
+  const id = Number(learnerId);
+  return db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM enrollments WHERE learner_id = ?) AS enrollments,
+         (SELECT COUNT(*) FROM lessons WHERE learner_id = ?) AS lessons,
+         (SELECT COUNT(*) FROM invoices WHERE learner_id = ?) AS invoices,
+         (SELECT COUNT(*) FROM payments WHERE learner_id = ?) AS payments,
+         (SELECT COUNT(*) FROM licence_applications WHERE learner_id = ?) AS licence_applications`
+    )
+    .get(id, id, id, id, id);
+}
+
+export function deleteLearnerTx(learnerId) {
+  const db = getDb();
+  const id = Number(learnerId);
+  return db.transaction(() => {
+    db.prepare('DELETE FROM enquiries WHERE learner_id = ?').run(id);
+    const info = db.prepare('DELETE FROM learners WHERE id = ?').run(id);
+    return info.changes > 0;
+  })();
 }
 
 export function updateLearner(id, fields) {
@@ -190,6 +234,13 @@ export function verifyLearnerDocument(learnerId, docId, verifiedBy) {
     `UPDATE learner_documents SET verified_by = ?, verified_at = ? WHERE learner_id = ? AND id = ?`
   ).run(Number(verifiedBy), utcNowSql(), Number(learnerId), Number(docId));
   return getLearnerDocument(learnerId, docId);
+}
+
+export function deleteLearnerDocument(learnerId, docId) {
+  const info = getDb()
+    .prepare('DELETE FROM learner_documents WHERE learner_id = ? AND id = ?')
+    .run(Number(learnerId), Number(docId));
+  return info.changes > 0;
 }
 
 export function listGuardiansForLearner(learnerId) {

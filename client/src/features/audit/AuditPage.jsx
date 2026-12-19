@@ -1,51 +1,58 @@
-import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { fetchAuditLogs } from './api.js';
-import { Badge, Button, Card, EmptyState, ErrorBanner, LoadingSpinner, PageHeader, inputClass } from '../../shared/ui/index.jsx';
+import { Badge, DataTable, EmptyState, ErrorBanner, LoadingSpinner, PageHeader } from '../../shared/ui/index.jsx';
 import { formatDateIST } from '../../shared/utils/format.js';
 
 export function AuditPage() {
-  const [filters, setFilters] = useState({ entityType: '', action: '', page: 1, pageSize: 25 });
-
   const { data, isLoading, error } = useQuery({
-    queryKey: ['audit', filters],
-    queryFn: () => fetchAuditLogs(filters),
+    queryKey: ['audit'],
+    queryFn: () => fetchAuditLogs({ pageSize: 100 }),
   });
 
   const rows = data?.data || [];
-  const meta = data?.meta || { page: 1, pageSize: 25, total: 0 };
-  const totalPages = Math.max(1, Math.ceil(meta.total / meta.pageSize));
+
+  const columns = [
+    {
+      key: 'at',
+      label: 'Time (IST)',
+      cellClassName: 'whitespace-nowrap text-[#666666]',
+      render: (r) => formatDateIST(r.at),
+    },
+    {
+      key: 'actor_name',
+      label: 'Actor',
+      sortValue: (r) => r.actor_name || 'System',
+      render: (r) => (
+        <div>
+          <div className="font-medium text-[#171717]">{r.actor_name || 'System'}</div>
+          {r.actor_role && <div className="text-xs capitalize text-[#666666]">{r.actor_role.replace('_', ' ')}</div>}
+        </div>
+      ),
+    },
+    {
+      key: 'action',
+      label: 'Action',
+      render: (r) => <Badge color="indigo">{r.action}</Badge>,
+    },
+    {
+      key: 'entity_type',
+      label: 'Entity',
+      sortValue: (r) => `${r.entity_type} ${r.entity_id || ''}`,
+      cellClassName: 'whitespace-nowrap text-[#171717]',
+      render: (r) => `${r.entity_type}${r.entity_id ? ` #${r.entity_id}` : ''}`,
+    },
+    {
+      key: 'changes',
+      label: 'Changes',
+      sortValue: (r) => (r.changes ? JSON.stringify(r.changes) : ''),
+      cellClassName: 'max-w-xs truncate font-mono text-xs text-[#666666]',
+      render: (r) => (r.changes ? JSON.stringify(r.changes) : '—'),
+    },
+  ];
 
   return (
     <div>
       <PageHeader title="Audit Log" subtitle="Immutable trail of administrative and operational changes." />
-
-      <Card className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <input
-            type="text"
-            placeholder="Entity type (e.g. learner, course, user)"
-            value={filters.entityType}
-            onChange={(e) => setFilters((f) => ({ ...f, entityType: e.target.value, page: 1 }))}
-            className={inputClass}
-          />
-          <input
-            type="text"
-            placeholder="Action contains (e.g. updated, created)"
-            value={filters.action}
-            onChange={(e) => setFilters((f) => ({ ...f, action: e.target.value, page: 1 }))}
-            className={inputClass}
-          />
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              onClick={() => setFilters({ entityType: '', action: '', page: 1, pageSize: 25 })}
-            >
-              Reset Filters
-            </Button>
-          </div>
-        </div>
-      </Card>
 
       <ErrorBanner error={error} />
       {isLoading ? (
@@ -53,63 +60,12 @@ export function AuditPage() {
       ) : rows.length === 0 ? (
         <EmptyState title="No audit entries found" description="Actions taken in FirstGear will appear here." />
       ) : (
-        <Card className="overflow-x-auto p-0 sm:p-0">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
-              <tr>
-                <th className="px-4 py-3">Time (IST)</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Entity</th>
-                <th className="px-4 py-3">Changes</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F5ECE8]">
-              {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-[#FFFDFC]">
-                  <td className="whitespace-nowrap px-4 py-3 text-[#666666]">{formatDateIST(r.at)}</td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-[#171717]">{r.actor_name || 'System'}</div>
-                    {r.actor_role && <div className="text-xs capitalize text-[#666666]">{r.actor_role.replace('_', ' ')}</div>}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge color="indigo">{r.action}</Badge>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-[#171717]">
-                    {r.entity_type} {r.entity_id ? `#${r.entity_id}` : ''}
-                  </td>
-                  <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-[#666666]" title={JSON.stringify(r.changes)}>
-                    {r.changes ? JSON.stringify(r.changes) : '—'}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          <div className="flex items-center justify-between border-t border-[#F2E9E5] px-4 py-3 text-xs text-[#666666]">
-            <span>
-              Page {meta.page} of {totalPages} ({meta.total} entries)
-            </span>
-            <div className="flex gap-2">
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={meta.page <= 1}
-                onClick={() => setFilters((f) => ({ ...f, page: f.page - 1 }))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={meta.page >= totalPages}
-                onClick={() => setFilters((f) => ({ ...f, page: f.page + 1 }))}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        </Card>
+        <DataTable
+          rows={rows}
+          columns={columns}
+          pageSize={10}
+          searchPlaceholder="Search actor, action, entity..."
+        />
       )}
     </div>
   );
