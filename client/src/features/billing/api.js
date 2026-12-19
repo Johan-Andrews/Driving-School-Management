@@ -16,6 +16,22 @@ export function createRefund(paymentId, body) {
   return apiFetch(`/billing/payments/${paymentId}/refunds`, { method: 'POST', body });
 }
 
+export function getInvoice(invoiceId) {
+  return apiFetch(`/billing/invoices/${invoiceId}`);
+}
+
+export function listOverdueInvoices() {
+  return apiFetch('/billing/invoices-overdue');
+}
+
+export function addInvoiceFee(invoiceId, body) {
+  return apiFetch(`/billing/invoices/${invoiceId}/fees`, { method: 'POST', body });
+}
+
+export function createRefresherCharge(lessonId) {
+  return apiFetch(`/billing/refresher-lessons/${lessonId}`, { method: 'POST' });
+}
+
 export function createExtraLessonCharge(lessonId) {
   return apiFetch(`/billing/extra-lessons/${lessonId}`, { method: 'POST' });
 }

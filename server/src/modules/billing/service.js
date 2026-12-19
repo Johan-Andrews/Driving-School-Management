@@ -43,6 +43,28 @@ export function createExtraLessonCharge(lessonId, actorId) {
   return invoice;
 }
 
+export function addInvoiceFee(invoiceId, input) {
+  const invoice = repo.getInvoice(Number(invoiceId));
+  if (!invoice) throw notFound('Invoice not found');
+  return repo.addInvoiceFee(Number(invoiceId), input);
+}
+
+export function getInvoiceDetail(invoiceId) {
+  const detail = repo.getInvoiceDetail(Number(invoiceId));
+  if (!detail) throw notFound('Invoice not found');
+  return detail;
+}
+
+export function listOverdueInvoices() {
+  return repo.listOverdueInvoices();
+}
+
+export function createRefresherCharge(lessonId, actorId) {
+  const invoice = repo.createRefresherCharge(Number(lessonId), actorId);
+  if (!invoice) throw notFound('Refresher lesson not found');
+  return invoice;
+}
+
 export function getLearnerBalance(learnerId) {
   return repo.getLearnerBalance(Number(learnerId));
 }

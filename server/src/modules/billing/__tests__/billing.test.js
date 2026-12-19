@@ -32,6 +32,24 @@ describe('Billing API', () => {
 
   afterEach(() => db.close());
 
+  it('charges a refresher lesson at the GST-inclusive price', async () => {
+    db.prepare(`
+      INSERT INTO enrollments (id, learner_id, course_id, status, fee_agreed_paise, extra_lesson_price_paise, lessons_included)
+      VALUES (3, 1, 4, 'active', 70000, 70000, NULL)
+    `).run();
+    db.prepare(`
+      INSERT INTO lessons (id, enrollment_id, learner_id, instructor_id, kind, status, start_at, end_at)
+      VALUES (30, 3, 1, 1, 'refresher', 'completed', '2027-01-10 03:30:00', '2027-01-10 04:30:00')
+    `).run();
+
+    const charged = await agent.post('/api/v1/billing/refresher-lessons/30');
+    expect(charged.status).toBe(201);
+
+    const detail = await agent.get(`/api/v1/billing/invoices/${charged.body.data.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.items.some((item) => item.item_type === 'refresher_lesson')).toBe(true);
+  });
+
   it('creates payment schedules, refunds a payment and charges an extra lesson', async () => {
     db.prepare(`
       INSERT INTO enrollments (id, learner_id, course_id, status, fee_agreed_paise, extra_lesson_price_paise, lessons_included)
@@ -58,6 +76,31 @@ describe('Billing API', () => {
 
     const extra = await agent.post('/api/v1/billing/extra-lessons/1');
     expect(extra.status).toBe(201);
+  });
+
+  it('adds government and licence fees while keeping government fees outside GST', async () => {
+    db.prepare(`
+      INSERT INTO enrollments (id, learner_id, course_id, status, fee_agreed_paise, extra_lesson_price_paise, lessons_included)
+      VALUES (3, 1, 1, 'active', 350000, 25000, 10)
+    `).run();
+
+    const invoiceRes = await agent.post('/api/v1/billing/invoices/enrollment/3');
+    expect(invoiceRes.status).toBe(201);
+
+    const government = await agent
+      .post(`/api/v1/billing/invoices/${invoiceRes.body.data.id}/fees`)
+      .send({ itemType: 'government_fee', description: 'LL and RTO government fee', amountPaise: 40000 });
+    expect(government.status).toBe(201);
+
+    const licence = await agent
+      .post(`/api/v1/billing/invoices/${invoiceRes.body.data.id}/fees`)
+      .send({ itemType: 'licence_service_fee', description: 'Licence documentation service', amountPaise: 30000 });
+    expect(licence.status).toBe(201);
+
+    const detail = await agent.get(`/api/v1/billing/invoices/${invoiceRes.body.data.id}`);
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.government_fees_total_paise).toBe(40000);
+    expect(detail.body.data.items.find((item) => item.is_government_fee === 1).gst_rate_pct).toBe(0);
   });
 
   it('creates a GST-inclusive course invoice and records a partial payment', async () => {
