@@ -103,6 +103,13 @@ describe('Billing API', () => {
     expect(detail.body.data.items.find((item) => item.is_government_fee === 1).gst_rate_pct).toBe(0);
   });
 
+  it('lists invoices with learner and balance information', async () => {
+    const response = await agent.get('/api/v1/billing/invoices');
+    expect(response.status).toBe(200);
+    expect(Array.isArray(response.body.data)).toBe(true);
+    expect(response.body.data.length).toBeGreaterThanOrEqual(2);
+  });
+
   it('creates a GST-inclusive course invoice and records a partial payment', async () => {
     db.prepare(`
       INSERT INTO enrollments (id, learner_id, course_id, status, fee_agreed_paise, extra_lesson_price_paise, lessons_included)

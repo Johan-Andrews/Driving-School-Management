@@ -12,7 +12,7 @@ Weekly shift times (`startTime`, `endTime`) are IST (`HH:MM:SS`, inside `06:00:0
 | GET | `/api/v1/instructors` | all authenticated | List instructors (optional `?activeOnly=true&gender=female&vehicleType=car`). Learners/guardians always see active only. |
 | GET | `/api/v1/instructors/unlinked-users` | owner, office_staff | List `users` with `role='instructor'` that do not yet have an `instructors` profile row. |
 | GET | `/api/v1/instructors/:id` | owner, office_staff, instructor | Get single instructor profile with `vehicle_types` and `shifts`. |
-| POST | `/api/v1/instructors` | owner, office_staff | Create instructor profile. Accepts existing `userId` OR (`fullName`, `phone`, `email`, `password`) once Member A exports `createUser()` in `learners/public.js`. |
+| POST | `/api/v1/instructors` | owner, office_staff | Create instructor profile. Accepts existing `userId` OR (`fullName`, `phone`, `email`, `password`) — creates the login account automatically via Member A's `users/public.js` `createUser()`. |
 | PATCH | `/api/v1/instructors/:id` | owner, office_staff | Update profile, active flag, and certified `vehicleTypes`. |
 | GET | `/api/v1/instructors/:id/shifts` | owner, office_staff, instructor | List weekly shifts. |
 | POST | `/api/v1/instructors/:id/shifts` | owner, office_staff | Add a weekly shift (rejects overlapping shift on same weekday with 400 `SHIFT_OVERLAP`). |
@@ -24,7 +24,8 @@ Weekly shift times (`startTime`, `endTime`) are IST (`HH:MM:SS`, inside `06:00:0
 
 ## Cross-module note
 
-- Member A needs to export `createUser({ role, fullName, phone, email, password })` in `server/src/modules/learners/public.js` (per `AGENTS.md` section 7). Until then, `POST /api/v1/instructors` works by passing an existing `userId` (returns HTTP 501 `USER_CONTRACT_NOT_READY` if `userId` is omitted).
+- Calls `createUser({ role: 'instructor', fullName, phone, email, password })` exported by Member A in `server/src/modules/users/public.js`.
+- Frontend route is mounted at `/scheduling/instructors` (**Shifts & Leave**) to avoid colliding with Member A's `/instructors` & `/instructors/:id` account directory in `client/src/features/users/`.
 
 ## Public exports (`server/src/modules/instructors/public.js`)
 

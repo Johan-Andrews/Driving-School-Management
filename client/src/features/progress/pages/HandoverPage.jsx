@@ -22,15 +22,15 @@ export function HandoverPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Instructor Handover View</h1>
-          <p className="text-sm text-slate-500">
+          <h1 className="text-2xl font-extrabold tracking-tight text-[#171717]">Instructor Handover View</h1>
+          <p className="text-sm text-[#666666]">
             Staff-only briefing when an instructor goes on leave: learners, countdown, skills, and private handover notes.
           </p>
         </div>
         <select
           value={activeId}
           onChange={(e) => setInstructorId(e.target.value)}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
+          className="rounded-lg border border-[#E6DCD7] bg-white px-3 py-2 text-sm font-medium text-[#171717]"
         >
           {instructors.map((i) => (
             <option key={i.id} value={i.id}>{i.full_name}</option>
@@ -39,13 +39,13 @@ export function HandoverPage() {
       </div>
 
       {handoverQ.isLoading ? (
-        <div className="p-4 text-sm text-slate-500">Loading handover notes…</div>
+        <div className="p-4 text-sm text-[#666666]">Loading handover notes…</div>
       ) : handoverQ.isError ? (
-        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{handoverQ.error.message}</div>
+        <div className="rounded-lg bg-[#FDE8EC] p-4 text-sm text-[#A30C2A]">{handoverQ.error.message}</div>
       ) : data ? (
         <div className="space-y-4">
           {data.activeTimeOff.length > 0 && (
-            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <div className="rounded-xl border border-[#F5CBB8] bg-[#FCE6DC]/65 p-4 text-sm text-[#9A3412]">
               <div className="font-semibold">Upcoming / Active Leave</div>
               {data.activeTimeOff.map((t) => (
                 <div key={t.id} className="text-xs mt-1">
@@ -56,33 +56,33 @@ export function HandoverPage() {
           )}
 
           {data.learners.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="rounded-xl border border-dashed border-[#E6DCD7] bg-white p-8 text-center text-sm text-[#666666]">
               No active learners assigned to {data.instructor.full_name}.
             </div>
           ) : (
             <div className="grid gap-4 md:grid-cols-2">
               {data.learners.map((item) => (
-                <div key={item.learner.id} className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+                <div key={item.learner.id} className="rounded-2xl bg-white p-5 edrive-card-shadow space-y-3">
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="flex items-center gap-2 font-bold text-slate-900">
-                        <ClipboardList className="h-4 w-4 text-indigo-600" />
+                      <div className="flex items-center gap-2 font-bold text-[#171717]">
+                        <ClipboardList className="h-4 w-4 text-[#C81035]" />
                         {item.learner.full_name}
                       </div>
-                      <div className="text-xs text-slate-500">
+                      <div className="text-xs text-[#666666]">
                         {item.learner.phone}
                         {item.learner.prefers_female_instructor === 1 && ' · Prefers woman instructor'}
                       </div>
                     </div>
                     {item.enrollments[0] && (
-                      <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                      <span className="rounded-full bg-[#FDE8EC] px-2.5 py-0.5 text-xs font-medium text-[#C81035]">
                         {item.enrollments[0].lessons_used}/{item.enrollments[0].lessons_included ?? '∞'} used
                       </span>
                     )}
                   </div>
 
                   {item.nextLesson && (
-                    <div className="text-xs text-slate-600">
+                    <div className="text-xs text-[#666666]">
                       <span className="font-semibold">Next lesson:</span> {formatDateIST(item.nextLesson.start_at)} ({item.nextLesson.fleet_no || 'TBD'})
                     </div>
                   )}
@@ -90,28 +90,28 @@ export function HandoverPage() {
                   {item.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {item.skills.slice(0, 6).map((sk) => (
-                        <span key={sk.skill_id} className="inline-flex items-center gap-0.5 rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
-                          {sk.skill_name}: <Star className="h-3 w-3 fill-amber-400 text-amber-400" /> {sk.rating}
+                        <span key={sk.skill_id} className="inline-flex items-center gap-0.5 rounded bg-[#F3EFED] px-2 py-0.5 text-xs text-[#555555]">
+                          {sk.skill_name}: <Star className="h-3 w-3 fill-[#C81035] text-[#C81035]" /> {sk.rating}
                         </span>
                       ))}
                     </div>
                   )}
 
                   {item.lastNote ? (
-                    <div className="space-y-1.5 border-t border-slate-100 pt-2 text-xs">
-                      {item.lastNote.summary && <p className="text-slate-700">{item.lastNote.summary}</p>}
+                    <div className="space-y-1.5 border-t border-[#F5ECE8] pt-2 text-xs">
+                      {item.lastNote.summary && <p className="text-[#555555]">{item.lastNote.summary}</p>}
                       {item.lastNote.homework && (
-                        <p className="text-indigo-700"><span className="font-semibold">Homework:</span> {item.lastNote.homework}</p>
+                        <p className="text-[#C81035]"><span className="font-semibold">Homework:</span> {item.lastNote.homework}</p>
                       )}
                       {item.lastNote.private_note && (
-                        <p className="flex items-start gap-1.5 rounded bg-amber-50 px-2.5 py-1.5 text-amber-900">
+                        <p className="flex items-start gap-1.5 rounded bg-[#FCE6DC]/65 px-2.5 py-1.5 text-[#9A3412]">
                           <Lock className="mt-0.5 h-3 w-3 shrink-0" />
                           <span>{item.lastNote.private_note}</span>
                         </p>
                       )}
                     </div>
                   ) : (
-                    <p className="text-xs text-slate-400">No lesson notes yet.</p>
+                    <p className="text-xs text-[#888888]">No lesson notes yet.</p>
                   )}
                 </div>
               ))}

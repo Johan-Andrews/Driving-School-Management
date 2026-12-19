@@ -256,16 +256,18 @@ describe('Scheduling module API & contracts', () => {
   it('supports test-day lesson creation, instructor hours contract, simulators, and group classes', async () => {
     const owner = await loginAs('owner@firstgear.in');
 
-    // Test day lesson reuses learner 1's practice car (1) & instructor (2)
+    // Test day lesson reuses learner 1's practice car (1) & instructor (2) and returns lesson id at top level for Member A
     const td = createTestDayLesson({
       learnerId: 1,
       appointmentId: 99,
       startAt: '2026-12-29 03:30:00',
       actorId: 1,
     });
-    expect(td.lesson.kind).toBe('test_day');
-    expect(td.lesson.instructor_id).toBe(2);
-    expect(td.lesson.vehicle_id).toBe(1);
+    expect(td.id).toBeTruthy();
+    expect(td.kind).toBe('test_day');
+    expect(td.instructor_id).toBe(2);
+    expect(td.vehicle_id).toBe(1);
+    expect(td.appointmentId).toBe(99);
 
     // Instructor hours contract
     const hrs = getInstructorHours({
@@ -390,6 +392,42 @@ describe('Scheduling module API & contracts', () => {
     expect(scResult.moved.length).toBe(0);
     expect(scResult.unassigned.length).toBe(1);
     expect(scResult.unassigned[0].lessonId).toBe(scLesson.body.data.id);
+  });
+
+  it('bills extra lessons once via Member C createExtraLessonCharge when completed', async () => {
+    const owner = await loginAs('owner@firstgear.in');
+    db.prepare('UPDATE enrollments SET lessons_included = 2 WHERE id = 1').run();
+    const beforeInvoice = db.prepare('SELECT total_paise FROM invoices WHERE enrollment_id = 1').get();
+
+    const extraRes = await owner.post('/api/v1/scheduling/lessons').send({
+      learnerId: 1,
+      enrollmentId: 1,
+      kind: 'driving',
+      instructorId: 2,
+      vehicleId: 1,
+      startAt: '2026-12-31 03:30:00',
+      endAt: '2026-12-31 04:15:00',
+    });
+    expect(extraRes.status).toBe(201);
+    expect(extraRes.body.data.is_extra).toBe(1);
+
+    const completeRes = await owner
+      .patch(`/api/v1/scheduling/lessons/${extraRes.body.data.id}/status`)
+      .send({ status: 'completed' });
+    expect(completeRes.status).toBe(200);
+    expect(completeRes.body.data.extraCharge?.invoice_no).toBeTruthy();
+
+    const afterInvoice = db.prepare('SELECT total_paise FROM invoices WHERE enrollment_id = 1').get();
+    expect(afterInvoice.total_paise).toBe(beforeInvoice.total_paise + 45000);
+
+    // Repeating status update to completed must NOT double-charge
+    const repeatRes = await owner
+      .patch(`/api/v1/scheduling/lessons/${extraRes.body.data.id}/status`)
+      .send({ status: 'completed' });
+    expect(repeatRes.status).toBe(200);
+    expect(repeatRes.body.data.extraCharge).toBeNull();
+    const finalInvoice = db.prepare('SELECT total_paise FROM invoices WHERE enrollment_id = 1').get();
+    expect(finalInvoice.total_paise).toBe(afterInvoice.total_paise);
   });
 });
 

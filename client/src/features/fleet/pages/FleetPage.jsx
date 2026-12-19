@@ -1,37 +1,307 @@
-import { useEffect, useState } from 'react';
-import { listVehicles, reportBreakdown } from '../api.js';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, CarFront, Gauge, Wrench } from 'lucide-react';
+import {
+  createFuelLog,
+  createMaintenance,
+  getFleetReports,
+  listVehicles,
+  reportBreakdown,
+} from '../api.js';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  Field,
+  LoadingSpinner,
+  PageHeader,
+  inputClass,
+} from '../../../shared/ui/index.jsx';
+import { formatRupees, formatShortDate } from '../../../shared/utils/format.js';
 
 export default function FleetPage() {
   const [vehicles, setVehicles] = useState([]);
+  const [reports, setReports] = useState({ alerts: [], runningCost: [], reliability: [] });
+  const [selectedId, setSelectedId] = useState(null);
+  const [activeTab, setActiveTab] = useState('overview');
+  const [query, setQuery] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [maintenance, setMaintenance] = useState({ kind: 'service', cost: '', description: '', odometerKm: '' });
+  const [fuel, setFuel] = useState({ litres: '', cost: '', odometerKm: '' });
 
   useEffect(() => {
-    listVehicles().then(setVehicles).catch((err) => setError(err.message));
+    Promise.all([listVehicles(), getFleetReports()])
+      .then(([rows, reportData]) => {
+        setVehicles(rows);
+        setReports(reportData);
+        setSelectedId(rows[0]?.id || null);
+      })
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
+
+  const selectedVehicle = vehicles.find((vehicle) => vehicle.id === selectedId) || null;
+
+  const visibleVehicles = useMemo(() => {
+    const normalized = query.trim().toLowerCase();
+    return vehicles.filter((vehicle) =>
+      !normalized ||
+      vehicle.fleet_no?.toLowerCase().includes(normalized) ||
+      vehicle.registration_no?.toLowerCase().includes(normalized)
+    );
+  }, [vehicles, query]);
+
+  const counts = useMemo(() => ({
+    available: vehicles.filter((vehicle) => vehicle.status === 'available').length,
+    service: vehicles.filter((vehicle) => vehicle.status === 'in_service').length,
+    broken: vehicles.filter((vehicle) => vehicle.status === 'broken_down').length,
+  }), [vehicles]);
 
   async function breakDown(vehicleId) {
     try {
       await reportBreakdown(vehicleId, 'Reported through office console');
-      setVehicles(await listVehicles());
+      const rows = await listVehicles();
+      setVehicles(rows);
+      setReports(await getFleetReports());
     } catch (err) {
       setError(err.message);
     }
   }
 
+  async function submitMaintenance(event) {
+    event.preventDefault();
+    if (!selectedVehicle) return;
+    setSaving(true);
+    setError('');
+    try {
+      await createMaintenance(selectedVehicle.id, {
+        kind: maintenance.kind,
+        status: 'done',
+        performedOn: new Date().toISOString().slice(0, 10),
+        odometerKm: maintenance.odometerKm ? Number(maintenance.odometerKm) : undefined,
+        costPaise: maintenance.cost ? Math.round(Number(maintenance.cost) * 100) : undefined,
+        description: maintenance.description || undefined,
+      });
+      setMaintenance({ kind: 'service', cost: '', description: '', odometerKm: '' });
+      setReports(await getFleetReports());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitFuel(event) {
+    event.preventDefault();
+    if (!selectedVehicle) return;
+    setSaving(true);
+    setError('');
+    try {
+      await createFuelLog(selectedVehicle.id, {
+        filledAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+        litres: Number(fuel.litres),
+        costPaise: Math.round(Number(fuel.cost) * 100),
+        odometerKm: fuel.odometerKm ? Number(fuel.odometerKm) : undefined,
+      });
+      setFuel({ litres: '', cost: '', odometerKm: '' });
+      setReports(await getFleetReports());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <main>
-      <h1>Fleet</h1>
-      {error && <p role="alert">{error}</p>}
-      <div>
-        {vehicles.map((vehicle) => (
-          <article key={vehicle.id}>
-            <strong>{vehicle.fleet_no}</strong> - {vehicle.status}
-            {vehicle.status !== 'broken_down' && (
-              <button type="button" onClick={() => breakDown(vehicle.id)}>Report breakdown</button>
-            )}
-          </article>
-        ))}
+    <div>
+      <PageHeader
+        title="Fleet operations"
+        subtitle="Vehicle readiness, maintenance, fuel spend, papers and breakdown status."
+      />
+
+      <ErrorBanner error={error} />
+
+      <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Card>
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs font-semibold uppercase text-[#666666]">Available</p><p className="mt-1 text-2xl font-extrabold">{counts.available}</p></div>
+            <div className="rounded-full bg-[#E9F7EF] p-3 text-[#1D6F42]"><CarFront className="h-5 w-5" /></div>
+          </div>
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs font-semibold uppercase text-[#666666]">In service</p><p className="mt-1 text-2xl font-extrabold">{counts.service}</p></div>
+            <div className="rounded-full bg-[#FCE6DC] p-3 text-[#C81035]"><Wrench className="h-5 w-5" /></div>
+          </div>
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs font-semibold uppercase text-[#666666]">Breakdowns</p><p className="mt-1 text-2xl font-extrabold text-[#C81035]">{counts.broken}</p></div>
+            <div className="rounded-full bg-[#FDE8EC] p-3 text-[#A30C2A]"><AlertTriangle className="h-5 w-5" /></div>
+          </div>
+        </Card>
+        <Card>
+          <div className="flex items-center justify-between">
+            <div><p className="text-xs font-semibold uppercase text-[#666666]">Alerts</p><p className="mt-1 text-2xl font-extrabold">{reports.alerts.length}</p></div>
+            <div className="rounded-full bg-[#FCE6DC] p-3 text-[#9A3412]"><Gauge className="h-5 w-5" /></div>
+          </div>
+        </Card>
       </div>
-    </main>
+
+      {loading ? (
+        <LoadingSpinner label="Loading fleet..." />
+      ) : (
+        <div className="grid gap-5 xl:grid-cols-[minmax(260px,.72fr)_minmax(0,1.28fr)]">
+          <Card className="p-3 sm:p-3">
+            <div className="px-2 pb-3 pt-1">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="Search fleet number or registration"
+                className={inputClass}
+              />
+            </div>
+            <div className="space-y-1">
+              {visibleVehicles.map((vehicle) => (
+                <button
+                  key={vehicle.id}
+                  type="button"
+                  onClick={() => setSelectedId(vehicle.id)}
+                  className={`flex w-full items-center justify-between rounded-2xl px-3 py-3 text-left transition ${selectedId === vehicle.id ? 'bg-[#171717] text-white' : 'hover:bg-[#FFF3EC]'}`}
+                >
+                  <div>
+                    <p className="font-bold">{vehicle.fleet_no}</p>
+                    <p className={`mt-0.5 text-xs ${selectedId === vehicle.id ? 'text-white/70' : 'text-[#666666]'}`}>
+                      {vehicle.registration_no} • {vehicle.vehicle_type}
+                    </p>
+                  </div>
+                  <Badge color={vehicle.status === 'available' ? 'emerald' : vehicle.status === 'broken_down' ? 'red' : 'amber'}>
+                    {vehicle.status.replace('_', ' ')}
+                  </Badge>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <div className="space-y-5">
+            {selectedVehicle ? (
+              <>
+                <Card>
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <CarFront className="h-6 w-6 text-[#C81035]" />
+                        <h2 className="text-xl font-extrabold text-[#171717]">{selectedVehicle.fleet_no}</h2>
+                      </div>
+                      <p className="mt-1 text-sm text-[#666666]">
+                        {selectedVehicle.make || '—'} {selectedVehicle.model || ''} • {selectedVehicle.registration_no}
+                      </p>
+                    </div>
+                    {selectedVehicle.status !== 'broken_down' && (
+                      <Button variant="danger" onClick={() => breakDown(selectedVehicle.id)}>
+                        <AlertTriangle className="h-4 w-4" /> Report breakdown
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#F2E9E5] pt-4 sm:grid-cols-4">
+                    <div><p className="text-xs text-[#666666]">Type</p><p className="mt-1 font-bold capitalize">{selectedVehicle.vehicle_type}</p></div>
+                    <div><p className="text-xs text-[#666666]">Fuel</p><p className="mt-1 font-bold capitalize">{selectedVehicle.fuel_type || '—'}</p></div>
+                    <div><p className="text-xs text-[#666666]">Odometer</p><p className="mt-1 font-bold">{selectedVehicle.odometer_km ? `${selectedVehicle.odometer_km.toLocaleString()} km` : '—'}</p></div>
+                    <div><p className="text-xs text-[#666666]">Status</p><p className="mt-1 font-bold capitalize">{selectedVehicle.status.replace('_', ' ')}</p></div>
+                  </div>
+                </Card>
+
+                <Card className="p-0 sm:p-0">
+                  <div className="flex overflow-x-auto border-b border-[#F2E9E5] px-3">
+                    {[
+                      ['overview', 'Overview'],
+                      ['maintenance', 'Maintenance'],
+                      ['fuel', 'Fuel'],
+                      ['alerts', 'Alerts'],
+                    ].map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setActiveTab(id)}
+                        className={`whitespace-nowrap px-4 py-3 text-sm font-semibold transition ${activeTab === id ? 'border-b-2 border-[#C81035] text-[#C81035]' : 'text-[#666666] hover:text-[#171717]'}`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="p-5">
+                    {activeTab === 'overview' && (
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        <div className="rounded-2xl border border-[#F2E9E5] p-4">
+                          <p className="text-xs font-semibold uppercase text-[#666666]">Running cost</p>
+                          <p className="mt-2 text-2xl font-extrabold">
+                            {formatRupees(reports.runningCost.filter((row) => row.vehicle_id === selectedVehicle.id).reduce((sum, row) => sum + Number(row.amount_paise || 0), 0))}
+                          </p>
+                        </div>
+                        <div className="rounded-2xl border border-[#F2E9E5] p-4">
+                          <p className="text-xs font-semibold uppercase text-[#666666]">Reliability</p>
+                          <p className="mt-2 text-2xl font-extrabold">
+                            {reports.reliability.find((row) => row.vehicle_id === selectedVehicle.id)?.breakdowns_90d || 0} breakdowns / 90d
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
+                    {activeTab === 'maintenance' && (
+                      <form onSubmit={submitMaintenance} className="grid gap-3 sm:grid-cols-2">
+                        <Field label="Maintenance type">
+                          <select value={maintenance.kind} onChange={(event) => setMaintenance((value) => ({ ...value, kind: event.target.value }))} className={inputClass}>
+                            <option value="service">Service</option>
+                            <option value="repair">Repair</option>
+                            <option value="tyres">Tyres</option>
+                            <option value="inspection">Inspection</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </Field>
+                        <Field label="Cost (₹)"><input type="number" min="0" step="0.01" value={maintenance.cost} onChange={(event) => setMaintenance((value) => ({ ...value, cost: event.target.value }))} className={inputClass} /></Field>
+                        <Field label="Odometer (km)"><input type="number" min="0" value={maintenance.odometerKm} onChange={(event) => setMaintenance((value) => ({ ...value, odometerKm: event.target.value }))} className={inputClass} /></Field>
+                        <Field label="Description"><input value={maintenance.description} onChange={(event) => setMaintenance((value) => ({ ...value, description: event.target.value }))} className={inputClass} /></Field>
+                        <div className="sm:col-span-2"><Button type="submit" disabled={saving}>Save maintenance</Button></div>
+                      </form>
+                    )}
+
+                    {activeTab === 'fuel' && (
+                      <form onSubmit={submitFuel} className="grid gap-3 sm:grid-cols-3">
+                        <Field label="Litres"><input type="number" min="0.1" step="0.1" required value={fuel.litres} onChange={(event) => setFuel((value) => ({ ...value, litres: event.target.value }))} className={inputClass} /></Field>
+                        <Field label="Cost (₹)"><input type="number" min="0" step="0.01" required value={fuel.cost} onChange={(event) => setFuel((value) => ({ ...value, cost: event.target.value }))} className={inputClass} /></Field>
+                        <Field label="Odometer (km)"><input type="number" min="0" value={fuel.odometerKm} onChange={(event) => setFuel((value) => ({ ...value, odometerKm: event.target.value }))} className={inputClass} /></Field>
+                        <div className="sm:col-span-3"><Button type="submit" disabled={saving}>Save fuel log</Button></div>
+                      </form>
+                    )}
+
+                    {activeTab === 'alerts' && (
+                      reports.alerts.filter((alert) => alert.vehicle_id === selectedVehicle.id).length === 0 ? (
+                        <EmptyState title="No active alerts" description="Vehicle papers and service schedules are currently clear." />
+                      ) : (
+                        <div className="space-y-2">
+                          {reports.alerts.filter((alert) => alert.vehicle_id === selectedVehicle.id).map((alert, index) => (
+                            <div key={`${alert.item}-${index}`} className="flex items-center justify-between rounded-xl border border-[#F2E9E5] px-4 py-3">
+                              <span className="font-semibold capitalize">{alert.item.replace(':', ' ')}</span>
+                              <Badge color="amber">Due {formatShortDate(alert.due_on)}</Badge>
+                            </div>
+                          ))}
+                        </div>
+                      )
+                    )}
+                  </div>
+                </Card>
+              </>
+            ) : (
+              <EmptyState title="No vehicle selected" description="Choose a vehicle from the fleet list." />
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

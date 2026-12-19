@@ -1,6 +1,10 @@
 import { conflict, notFound } from '../../shared/errors.js';
 import * as repo from './repo.js';
 
+export function listInvoices() {
+  return repo.listInvoices();
+}
+
 export function createInvoiceForEnrollment(enrollmentId, actorId) {
   const invoice = repo.createEnrollmentInvoice(Number(enrollmentId), actorId);
   if (!invoice) throw notFound('Enrollment not found');
