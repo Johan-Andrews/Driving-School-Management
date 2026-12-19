@@ -15,8 +15,8 @@ Slot search accepts an IST date (`YYYY-MM-DD`) and returns both UTC (`startAt`, 
 | GET | `/api/v1/scheduling/lessons/:id` | all authenticated | Get lesson details (RBAC scoped). |
 | POST | `/api/v1/scheduling/lessons` | owner, office_staff, learner | Book a lesson. `trial` has no enrollment; `driving`/`refresher` beyond quota automatically sets `is_extra = 1`. Double-booking returns `409 SLOT_TAKEN`. DB trigger violations return `422`. |
 | PATCH | `/api/v1/scheduling/lessons/:id/reschedule` | owner, office_staff, learner | Move time/instructor/vehicle, write `lesson_change_log`, enqueue `lesson_moved` notification. |
-| POST | `/api/v1/scheduling/lessons/:id/cancel` | owner, office_staff, learner | Cancel using `school_settings.cancel_window_hours` (default 3h). Inside window -> `cancelled_late` (still counts toward course). Earlier -> `cancelled` (does not count). |
-| PATCH | `/api/v1/scheduling/lessons/:id/status` | owner, office_staff, instructor | Update status to `confirmed`, `in_progress`, `completed`, or `no_show`. On `is_extra = 1` completion/no-show, calls Member C's `createExtraLessonCharge(lessonId)` when exported. |
+| POST | `/api/v1/scheduling/lessons/:id/cancel` | owner, office_staff, learner | Cancel using `school_settings.cancel_window_hours` (default 3h). Inside window -> `cancelled_late` (still counts toward course; charges extra lesson via Member C's `createExtraLessonCharge`). Earlier -> `cancelled` (does not count). |
+| PATCH | `/api/v1/scheduling/lessons/:id/status` | owner, office_staff, instructor | Update status to `confirmed`, `in_progress`, `completed`, or `no_show`. On first transition of an enrolled `is_extra = 1` lesson to `completed`/`no_show`, calls Member C's `createExtraLessonCharge(lessonId)` and returns the updated invoice in `extraCharge`. |
 | GET | `/api/v1/scheduling/daily-board` | owner, office_staff, instructor | 7 AM rush instructor × time board for `?date=YYYY-MM-DD` (IST) with `riskFlags`, `atRiskCount`, `unassignedCount`. |
 | POST | `/api/v1/scheduling/instructors/:id/mark-sick` | owner, office_staff | Records approved `sick` time off and reassigns upcoming lessons to free certified instructors, logging `lesson_change_log` and enqueueing `lesson_moved`. |
 | POST | `/api/v1/scheduling/vehicles/:id/reassign` | owner, office_staff | Reassigns scheduled lessons during `[from, to]` (`to` optional/`null` for open-ended downtime) to free vehicles of same type (also exported as `reassignLessonsForVehicle` for Member C breakdown flow; safe inside an existing SQLite transaction). |
@@ -32,8 +32,9 @@ Slot search accepts an IST date (`YYYY-MM-DD`) and returns both UTC (`startAt`, 
 
 ## Cross-module notes
 
-- Member C needs to export `createExtraLessonCharge(lessonId)` from `server/src/modules/billing/public.js`. Until then, extra-lesson completions return `extraCharge: { billed: false, reason: '...' }`.
-- Member C's `getAvailableVehicles(from, to, vehicleType)` is not yet in `fleet/public.js`; `scheduling/repo.js` reads `vehicles`, `vehicle_downtime`, and `vehicle_documents` directly (read-only is allowed per `AGENTS.md` rule 5.1).
+- **Member A (`licence/service.js`)**: `createTestDayLesson()` returns the lesson row directly at the top level (with `id`, `kind`, `instructor_id`, `vehicle_id`, plus `appointmentId`) so `licence/service.js` links `rto_appointments.test_lesson_id` via `res.id`.
+- **Member C (`billing/public.js`)**: `createExtraLessonCharge(lessonId)` is integrated on extra-lesson completion, no-show, and `cancelled_late` (guarded so a lesson is billed at most once).
+- **Member C (`fleet/public.js`)**: `getAvailableVehicles(from, to, vehicleType)` currently swaps `from`/`to` in its SQL overlap check (`d.start_at < from AND d.end_at > to`) and does not check insurance expiry or `lesson_slots`. `scheduling/repo.js` continues reading `vehicles`, `vehicle_downtime`, and `vehicle_documents` directly until C fixes that overlap condition.
 
 ## Public exports (`server/src/modules/scheduling/public.js`)
 

@@ -72,7 +72,7 @@ describe('Instructors module API', () => {
     expect(okRes.status).toBe(201);
   });
 
-  it('returns 501 when creating instructor without userId and A has not exported createUser', async () => {
+  it('creates both login account and instructor profile via Member A users/public.js createUser', async () => {
     const owner = await loginAs('owner@firstgear.in');
     const res = await owner.post('/api/v1/instructors').send({
       fullName: 'New Instructor',
@@ -80,10 +80,21 @@ describe('Instructors module API', () => {
       email: 'newinst@firstgear.in',
       password: 'Password@123',
       gender: 'female',
-      vehicleTypes: ['car'],
+      vehicleTypes: ['car', 'scooter'],
+      employeeCode: 'INST-03',
     });
-    expect(res.status).toBe(501);
-    expect(res.body.error.code).toBe('USER_CONTRACT_NOT_READY');
+    expect(res.status).toBe(201);
+    expect(res.body.data.full_name).toBe('New Instructor');
+    expect(res.body.data.employee_code).toBe('INST-03');
+    expect(res.body.data.vehicle_types).toEqual(['car', 'scooter']);
+
+    // Verify the newly created instructor can actually log in
+    const newAgent = request.agent(app);
+    const loginRes = await newAgent
+      .post('/api/v1/auth/login')
+      .send({ identifier: '9822999999', password: 'Password@123' });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.data.user.role).toBe('instructor');
   });
 
   it('handles instructor leave request as pending and allows owner approval', async () => {

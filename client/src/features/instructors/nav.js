@@ -1,6 +1,6 @@
-import { UserCheck } from 'lucide-react';
+import { CalendarCog } from 'lucide-react';
 
 export default [
-  { label: 'Instructors', path: '/instructors', roles: ['owner', 'office_staff', 'instructor'], icon: UserCheck },
+  { label: 'Shifts & Leave', path: '/scheduling/instructors', roles: ['owner', 'office_staff', 'instructor'], icon: CalendarCog },
 ];
 
