@@ -4,6 +4,18 @@ export function listVehicles() {
   return apiFetch('/fleet/vehicles');
 }
 
+export function createVehicle(body) {
+  return apiFetch('/fleet/vehicles', { method: 'POST', body });
+}
+
+export function deleteVehicle(vehicleId) {
+  return apiFetch(`/fleet/vehicles/${vehicleId}?hard=true`, { method: 'DELETE' });
+}
+
+export function retireVehicle(vehicleId) {
+  return apiFetch(`/fleet/vehicles/${vehicleId}`, { method: 'DELETE' });
+}
+
 export function reportBreakdown(vehicleId, description) {
   return apiFetch(`/fleet/vehicles/${vehicleId}/incidents`, {
     method: 'POST',

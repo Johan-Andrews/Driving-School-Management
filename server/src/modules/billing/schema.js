@@ -18,6 +18,12 @@ export const createInvoiceFeeSchema = z.object({
   amountPaise: z.number().int().nonnegative(),
 });
 
+export const createSelfPaymentSchema = z.object({
+  amountPaise: z.number().int().positive(),
+  referenceNo: z.string().optional(),
+  notes: z.string().optional(),
+});
+
 export const createPaymentSchema = z.object({
   amountPaise: z.number().int().positive(),
   method: z.enum(['cash', 'card', 'upi', 'bank_transfer', 'cheque']),

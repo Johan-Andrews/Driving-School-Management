@@ -6,6 +6,8 @@ Base path: `/api/v1/fleet`
 
 - `GET /vehicles` - list vehicles; owner, office staff, instructor
 - `POST /vehicles` - create vehicle; owner, office staff
+- `DELETE /vehicles/:id` - retire a vehicle; owner only; preserves historical records
+- `DELETE /vehicles/:id?hard=true` - permanently delete only an unused vehicle with no operational history; owner only
 - `POST /vehicles/:id/incidents` - report breakdown, accident or other incident and open downtime
 - `POST /vehicles/:vehicleId/incidents/:incidentId/resolve` - close downtime and return the vehicle to available
 

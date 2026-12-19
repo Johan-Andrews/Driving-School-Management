@@ -34,6 +34,36 @@ describe('Fleet API', () => {
     db.close();
   });
 
+  it('deletes an unused vehicle and protects referenced vehicles', async () => {
+    const created = await agent.post('/api/v1/fleet/vehicles').send({
+      fleetNo: 'Scooter 99', registrationNo: 'MH12ZZ0099', vehicleType: 'scooter',
+      make: 'Test', model: 'Demo', transmission: 'automatic', fuelType: 'petrol', odometerKm: 100,
+    });
+    expect(created.status).toBe(201);
+
+    const deleted = await agent.delete(`/api/v1/fleet/vehicles/${created.body.data.id}?hard=true`);
+    expect(deleted.status).toBe(200);
+
+    const referenced = await agent.delete('/api/v1/fleet/vehicles/1?hard=true');
+    expect(referenced.status).toBe(409);
+  });
+
+  it('adds and retires a vehicle', async () => {
+    const created = await agent.post('/api/v1/fleet/vehicles').send({
+      fleetNo: 'Car 99', registrationNo: 'MH12ZZ0099', vehicleType: 'car',
+      make: 'Test', model: 'Demo', transmission: 'manual', fuelType: 'petrol',
+      isDualControl: true, odometerKm: 100,
+    });
+    expect(created.status).toBe(201);
+
+    const retired = await agent.delete(`/api/v1/fleet/vehicles/${created.body.data.id}`);
+    expect(retired.status).toBe(200);
+    expect(retired.body.data.status).toBe('retired');
+
+    const active = await agent.get('/api/v1/fleet/vehicles');
+    expect(active.body.data.some((vehicle) => vehicle.id === created.body.data.id)).toBe(true);
+  });
+
   it('manages vehicle documents, maintenance, fuel and cost reports', async () => {
     const document = await agent.post('/api/v1/fleet/vehicles/2/documents').send({
       docType: 'puc', docNumber: 'PUC-7', expiresOn: '2027-01-01', costPaise: 50000,

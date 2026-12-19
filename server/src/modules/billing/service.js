@@ -11,6 +11,11 @@ export function createInvoiceForEnrollment(enrollmentId, actorId) {
   return invoice;
 }
 
+export function recordSelfPayment(invoiceId, input, user) {
+  repo.canUserPayInvoice(user, Number(invoiceId));
+  return recordPayment(invoiceId, { ...input, method: 'upi' }, user.id);
+}
+
 export function recordPayment(invoiceId, input, actorId) {
   const invoice = repo.getInvoice(Number(invoiceId));
   if (!invoice) throw notFound('Invoice not found');

@@ -42,6 +42,24 @@ describe('Learner & Guardian Portal API', () => {
     }
   });
 
+  it('allows a learner to pay only their own outstanding invoice', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/v1/auth/login').send({ identifier: 'aarav@example.com', password: 'FirstGear@123' });
+
+    const ownPayment = await agent
+      .post('/api/v1/billing/invoices/1/pay-now')
+      .send({ amountPaise: 10000, referenceNo: 'UPI-DEMO' });
+    expect(ownPayment.status).toBe(201);
+
+    const balance = db.prepare('SELECT * FROM v_invoice_balance WHERE invoice_id = 1').get();
+    expect(balance.balance_paise).toBe(515000);
+
+    const denied = await agent
+      .post('/api/v1/billing/invoices/2/pay-now')
+      .send({ amountPaise: 10000 });
+    expect(denied.status).toBe(403);
+  });
+
   it('returns linked learner overview for guardian', async () => {
     const agent = request.agent(app);
     await agent

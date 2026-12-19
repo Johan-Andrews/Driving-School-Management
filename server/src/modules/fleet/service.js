@@ -11,6 +11,16 @@ export function createVehicle(input) {
   return repo.createVehicle(input);
 }
 
+export function deleteVehicle(vehicleId) {
+  if (!repo.getVehicle(vehicleId)) throw notFound('Vehicle not found');
+  return repo.deleteVehicle(vehicleId);
+}
+
+export function retireVehicle(vehicleId) {
+  if (!repo.getVehicle(vehicleId)) throw notFound('Vehicle not found');
+  return repo.retireVehicle(vehicleId);
+}
+
 export async function reportIncident(vehicleId, input, actor) {
   if (!repo.getVehicle(vehicleId)) throw notFound('Vehicle not found');
 

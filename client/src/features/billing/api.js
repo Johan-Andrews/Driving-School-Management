@@ -8,6 +8,10 @@ export function createEnrollmentInvoice(enrollmentId) {
   return apiFetch(`/billing/invoices/enrollment/${enrollmentId}`, { method: 'POST' });
 }
 
+export function payInvoiceNow(invoiceId, body) {
+  return apiFetch(`/billing/invoices/${invoiceId}/pay-now`, { method: 'POST', body });
+}
+
 export function recordPayment(invoiceId, body) {
   return apiFetch(`/billing/invoices/${invoiceId}/payments`, { method: 'POST', body });
 }
