@@ -21,7 +21,11 @@ router.get('/vehicles', requireAuth, requireRole('owner', 'office_staff', 'instr
   return ok(res, service.listVehicles());
 });
 
-router.delete('/vehicles/:id', requireAuth, requireRole('owner'), (req, res) => {
+router.patch('/vehicles/:id/unretire', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
+  return ok(res, service.unretireVehicle(Number(req.params.id)));
+});
+
+router.delete('/vehicles/:id', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
   if (req.query.hard === 'true') {
     return ok(res, service.deleteVehicle(Number(req.params.id)));
   }

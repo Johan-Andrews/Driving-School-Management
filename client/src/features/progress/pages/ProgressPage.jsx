@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, CheckCircle2, Lock, NotebookPen, Star } from 'lucide-react';
 import { useAuth } from '../../../app/auth/AuthContext.jsx';
@@ -39,6 +39,11 @@ export function ProgressPage() {
 
   const [selectedLearnerId, setSelectedLearnerId] = useState('');
   const [selectedLessonId, setSelectedLessonId] = useState('');
+  const [learnerQuery, setLearnerQuery] = useState('');
+  const [learnerPage, setLearnerPage] = useState(1);
+  const [lessonQuery, setLessonQuery] = useState('');
+  const [lessonPage, setLessonPage] = useState(1);
+  const listPageSize = 5;
   const [noteForm, setNoteForm] = useState({
     summary: '',
     overallRating: 4,
@@ -101,6 +106,36 @@ export function ProgressPage() {
   const progress = progressQ.data;
   const skills = skillsQ.data || [];
 
+  const sortedLearners = useMemo(
+    () => [...learners].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
+    [learners]
+  );
+  const filteredLearners = useMemo(() => {
+    const normalized = learnerQuery.trim().toLowerCase();
+    return sortedLearners.filter((learner) =>
+      !normalized ||
+      learner.full_name?.toLowerCase().includes(normalized) ||
+      learner.phone?.toLowerCase().includes(normalized)
+    );
+  }, [sortedLearners, learnerQuery]);
+  const learnerPageCount = Math.max(1, Math.ceil(filteredLearners.length / listPageSize));
+  const pagedLearners = filteredLearners.slice((learnerPage - 1) * listPageSize, learnerPage * listPageSize);
+
+  const sortedLessons = useMemo(
+    () => [...pendingLessons].sort((a, b) => String(a.start_at).localeCompare(String(b.start_at))),
+    [pendingLessons]
+  );
+  const filteredLessons = useMemo(() => {
+    const normalized = lessonQuery.trim().toLowerCase();
+    return sortedLessons.filter((lesson) =>
+      !normalized ||
+      lesson.learner_name?.toLowerCase().includes(normalized) ||
+      lesson.fleet_no?.toLowerCase().includes(normalized)
+    );
+  }, [sortedLessons, lessonQuery]);
+  const lessonPageCount = Math.max(1, Math.ceil(filteredLessons.length / listPageSize));
+  const pagedLessons = filteredLessons.slice((lessonPage - 1) * listPageSize, lessonPage * listPageSize);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -111,15 +146,34 @@ export function ProgressPage() {
           </p>
         </div>
         {learners.length > 1 && (
-          <select
-            value={activeLearnerId}
-            onChange={(e) => setSelectedLearnerId(e.target.value)}
-            className="rounded-lg border border-[#E6DCD7] bg-white px-3 py-2 text-sm font-medium text-[#171717]"
-          >
-            {learners.map((l) => (
-              <option key={l.id} value={l.id}>{l.full_name}</option>
-            ))}
-          </select>
+          <div className="w-full max-w-sm rounded-xl border border-[#E6DCD7] bg-white p-3">
+            <input
+              value={learnerQuery}
+              onChange={(event) => { setLearnerQuery(event.target.value); setLearnerPage(1); }}
+              placeholder="Search learner name or phone"
+              className="w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm"
+            />
+            <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
+              {pagedLearners.map((learner) => (
+                <button
+                  key={learner.id}
+                  type="button"
+                  onClick={() => setSelectedLearnerId(String(learner.id))}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${String(learner.id) === activeLearnerId ? 'bg-[#171717] text-white' : 'hover:bg-[#FFF3EC]'}`}
+                >
+                  <span className="font-medium">{learner.full_name}</span>
+                  {learner.phone && <span className="text-xs opacity-70">{learner.phone}</span>}
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center justify-between border-t border-[#F2E9E5] pt-2">
+              <span className="text-xs text-[#666666]">{filteredLearners.length === 0 ? '0 of 0' : `${learnerPage} of ${learnerPageCount}`}</span>
+              <div className="flex gap-1">
+                <button type="button" disabled={learnerPage <= 1} onClick={() => setLearnerPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-40">Previous</button>
+                <button type="button" disabled={learnerPage >= learnerPageCount} onClick={() => setLearnerPage((page) => Math.min(learnerPageCount, page + 1))} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-40">Next</button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
 
@@ -141,18 +195,36 @@ export function ProgressPage() {
             <NotebookPen className="h-4 w-4 text-[#C81035]" /> Write Post-Lesson Note
           </div>
 
-          <select
-            value={selectedLessonId}
-            onChange={(e) => setSelectedLessonId(e.target.value)}
-            className="w-full rounded-lg border border-[#E6DCD7] px-3 py-2.5 text-sm"
-          >
-            <option value="">Select a lesson without a note…</option>
-            {pendingLessons.map((l) => (
-              <option key={l.id} value={l.id}>
-                {formatDateIST(l.start_at)} — {l.learner_name} ({l.fleet_no || l.kind})
-              </option>
-            ))}
-          </select>
+          <div className="rounded-xl border border-[#E6DCD7] bg-[#FFFDFC] p-3">
+            <input
+              value={lessonQuery}
+              onChange={(event) => { setLessonQuery(event.target.value); setLessonPage(1); }}
+              placeholder="Search pending lesson by learner or vehicle"
+              className="w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm"
+            />
+            <div className="mt-2 max-h-52 space-y-1 overflow-y-auto">
+              {filteredLessons.length === 0 ? (
+                <p className="px-2 py-3 text-sm text-[#888888]">No matching pending lessons.</p>
+              ) : pagedLessons.map((lesson) => (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() => setSelectedLessonId(String(lesson.id))}
+                  className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${String(lesson.id) === selectedLessonId ? 'bg-[#171717] text-white' : 'hover:bg-[#FCE6DC]/60'}`}
+                >
+                  <span className="font-medium">{lesson.learner_name}</span>
+                  <span className="text-xs opacity-70">{formatDateIST(lesson.start_at)} · {lesson.fleet_no || lesson.kind}</span>
+                </button>
+              ))}
+            </div>
+            <div className="mt-2 flex items-center justify-between border-t border-[#F2E9E5] pt-2">
+              <span className="text-xs text-[#666666]">{filteredLessons.length === 0 ? '0 of 0' : `${lessonPage} of ${lessonPageCount}`}</span>
+              <div className="flex gap-1">
+                <button type="button" disabled={lessonPage <= 1} onClick={() => setLessonPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-40">Previous</button>
+                <button type="button" disabled={lessonPage >= lessonPageCount} onClick={() => setLessonPage((page) => Math.min(lessonPageCount, page + 1))} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-40">Next</button>
+              </div>
+            </div>
+          </div>
 
           {activeLesson && (
             <form

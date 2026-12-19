@@ -21,8 +21,11 @@ export function recordPayment(invoiceId, input, actorId) {
   if (!invoice) throw notFound('Invoice not found');
 
   const balance = repo.getInvoiceBalance(Number(invoiceId));
-  if (balance && input.amountPaise > balance.balance_paise) {
-    throw conflict('Payment exceeds the invoice balance');
+  if (!balance || balance.balance_paise <= 0) {
+    throw conflict('This invoice is already paid');
+  }
+  if (input.amountPaise > balance.balance_paise) {
+    throw conflict('PAYING AMOUNT IS GREATER THAN BALANCE');
   }
 
   return repo.recordPayment(Number(invoiceId), input, actorId);

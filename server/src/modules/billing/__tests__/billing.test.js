@@ -110,6 +110,35 @@ describe('Billing API', () => {
     expect(response.body.data.length).toBeGreaterThanOrEqual(2);
   });
 
+  it('rejects payment when the invoice is fully paid', async () => {
+    db.prepare(`
+      INSERT INTO enrollments (id, learner_id, course_id, status, fee_agreed_paise, extra_lesson_price_paise, lessons_included)
+      VALUES (3, 1, 1, 'active', 350000, 25000, 10)
+    `).run();
+
+    const invoiceRes = await agent.post('/api/v1/billing/invoices/enrollment/3');
+    expect(invoiceRes.status).toBe(201);
+
+    const paid = await agent
+      .post(`/api/v1/billing/invoices/${invoiceRes.body.data.id}/payments`)
+      .send({ amountPaise: 350000, method: 'upi' });
+    expect(paid.status).toBe(201);
+
+    const blocked = await agent
+      .post(`/api/v1/billing/invoices/${invoiceRes.body.data.id}/payments`)
+      .send({ amountPaise: 1000, method: 'upi' });
+    expect(blocked.status).toBe(409);
+    expect(blocked.body.error.message).toBe('This invoice is already paid');
+
+    const fee = await agent
+      .post(`/api/v1/billing/invoices/${invoiceRes.body.data.id}/fees`)
+      .send({ itemType: 'government_fee', description: 'Late government fee', amountPaise: 40000 });
+    expect(fee.status).toBe(201);
+
+    const detail = await agent.get(`/api/v1/billing/invoices/${invoiceRes.body.data.id}`);
+    expect(detail.body.data.status).toBe('partially_paid');
+  });
+
   it('creates a GST-inclusive course invoice and records a partial payment', async () => {
     db.prepare(`
       INSERT INTO enrollments (id, learner_id, course_id, status, fee_agreed_paise, extra_lesson_price_paise, lessons_included)

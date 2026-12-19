@@ -34,6 +34,17 @@ describe('Fleet API', () => {
     db.close();
   });
 
+  it('unretires a retired vehicle to available', async () => {
+    await agent.delete('/api/v1/fleet/vehicles/3');
+
+    const unretired = await agent.patch('/api/v1/fleet/vehicles/3/unretire');
+    expect(unretired.status).toBe(200);
+    expect(unretired.body.data.status).toBe('available');
+
+    const vehicle = db.prepare('SELECT status FROM vehicles WHERE id = 3').get();
+    expect(vehicle.status).toBe('available');
+  });
+
   it('deletes an unused vehicle and protects referenced vehicles', async () => {
     const created = await agent.post('/api/v1/fleet/vehicles').send({
       fleetNo: 'Scooter 99', registrationNo: 'MH12ZZ0099', vehicleType: 'scooter',

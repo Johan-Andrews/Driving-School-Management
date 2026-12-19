@@ -52,6 +52,19 @@ export function deleteVehicle(id) {
   return { id, deleted: true };
 }
 
+export function unretireVehicle(id) {
+  const db = getDb();
+  const vehicle = getVehicle(id);
+  if (!vehicle) return null;
+  if (vehicle.status !== 'retired') {
+    throw conflict('Only retired vehicles can be unretired');
+  }
+
+  db.prepare("UPDATE vehicles SET status = 'available', updated_at = datetime('now') WHERE id = ?")
+    .run(id);
+  return getVehicle(id);
+}
+
 export function retireVehicle(id) {
   const db = getDb();
   db.prepare("UPDATE vehicles SET status = 'retired', updated_at = datetime('now') WHERE id = ?")
