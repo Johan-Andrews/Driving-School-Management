@@ -49,5 +49,12 @@ describe('Owner Reports & Share Links API', () => {
     const pubRes = await request(app).get(`/api/v1/reports/shared/${token}`);
     expect(pubRes.status).toBe(200);
     expect(pubRes.body.data.summary.kpis.totalBilledPaise).toBe(sumRes.body.data.kpis.totalBilledPaise);
+
+    const emptyRangeRes = await agent.get('/api/v1/reports/summary?from=2099-01-01&to=2099-01-31');
+    expect(emptyRangeRes.status).toBe(200);
+    expect(emptyRangeRes.body.data.kpis.totalBilledPaise).toBe(0);
+    expect(emptyRangeRes.body.data.kpis.totalCollectedPaise).toBe(0);
+    expect(emptyRangeRes.body.data.collectionsDaily).toEqual([]);
+    expect(emptyRangeRes.body.data.incomeByCourse).toEqual([]);
   });
 });

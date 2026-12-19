@@ -5,14 +5,25 @@ import { createQuestion, fetchQuestions, fetchReadinessRoster, toggleQuestion } 
 
 export function QuestionBankPage() {
   const qc = useQueryClient();
+  const [langFilter, setLangFilter] = useState('');
+  const [catFilter, setCatFilter] = useState('');
+  const [readyOnly, setReadyOnly] = useState(false);
+
+  const queryStr = new URLSearchParams({
+    includeInactive: 'true',
+    ...(langFilter ? { language: langFilter } : {}),
+    ...(catFilter ? { category: catFilter } : {}),
+  }).toString();
+
   const { data: questions = [] } = useQuery({
-    queryKey: ['theory', 'questions'],
-    queryFn: () => fetchQuestions('?includeInactive=true'),
+    queryKey: ['theory', 'questions', langFilter, catFilter],
+    queryFn: () => fetchQuestions(`?${queryStr}`),
   });
   const { data: roster = [] } = useQuery({
     queryKey: ['theory', 'readiness'],
     queryFn: fetchReadinessRoster,
   });
+  const visibleRoster = readyOnly ? roster.filter((r) => r.is_ready) : roster;
 
   const [form, setForm] = useState({
     category: 'road_signs',
@@ -75,7 +86,17 @@ export function QuestionBankPage() {
 
       {/* Readiness Roster */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">Learner Test Readiness</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900">Learner Test Readiness</h2>
+          <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+            <input
+              type="checkbox"
+              checked={readyOnly}
+              onChange={(e) => setReadyOnly(e.target.checked)}
+            />
+            Show ready for test only
+          </label>
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b text-xs uppercase text-slate-400">
@@ -88,7 +109,7 @@ export function QuestionBankPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {roster.map((r) => (
+              {visibleRoster.map((r) => (
                 <tr key={r.learner_id}>
                   <td className="py-2 font-medium text-slate-900">
                     {r.full_name} <span className="text-xs text-slate-400">({r.learner_code})</span>
@@ -196,7 +217,33 @@ export function QuestionBankPage() {
 
       {/* Question List */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">Questions ({questions.length})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-slate-900">Questions ({questions.length})</h2>
+          <div className="flex flex-wrap gap-2">
+            <select
+              aria-label="Filter by language"
+              value={langFilter}
+              onChange={(e) => setLangFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+            >
+              <option value="">All Languages</option>
+              <option value="en">English</option>
+              <option value="mr">Marathi</option>
+              <option value="hi">Hindi</option>
+            </select>
+            <select
+              aria-label="Filter by category"
+              value={catFilter}
+              onChange={(e) => setCatFilter(e.target.value)}
+              className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs"
+            >
+              <option value="">All Categories</option>
+              <option value="road_signs">Road Signs</option>
+              <option value="rules">Traffic Rules</option>
+              <option value="safety">Safety</option>
+            </select>
+          </div>
+        </div>
         <div className="mt-3 space-y-2">
           {questions.map((q) => (
             <div

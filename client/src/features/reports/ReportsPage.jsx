@@ -5,8 +5,19 @@ import { createReportShare, fetchReportShares, fetchReportSummary } from './api.
 import { formatDateIST, formatRupees } from '../../shared/utils/format.js';
 
 export function ReportContent({ data }) {
-  const { kpis, incomeByCourse, outstanding, vehicleCosts = [], vehicleReliability, passRate, enquiryFunnel, instructorHours } = data;
+  const {
+    kpis,
+    incomeByCourse,
+    collectionsDaily = [],
+    outstanding,
+    vehicleCosts = [],
+    vehicleReliability,
+    passRate,
+    enquiryFunnel,
+    instructorHours,
+  } = data;
   const maxIncome = Math.max(1, ...incomeByCourse.map((r) => r.income_ex_gst_paise || 0));
+  const maxDaily = Math.max(1, ...collectionsDaily.map((r) => r.collected_paise || 0));
 
   return (
     <div className="space-y-6">
@@ -96,6 +107,31 @@ export function ReportContent({ data }) {
         </div>
       </div>
 
+      {/* Daily Collections Chart */}
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <h3 className="text-base font-bold text-slate-900">Daily Cash Collections</h3>
+        {collectionsDaily.length === 0 ? (
+          <p className="mt-2 text-sm text-slate-400">No payments recorded in this period.</p>
+        ) : (
+          <div className="mt-3 space-y-2">
+            {collectionsDaily.slice(0, 14).map((d) => {
+              const pct = Math.round(((d.collected_paise || 0) / maxDaily) * 100);
+              return (
+                <div key={d.day} className="grid grid-cols-[90px_1fr_90px] items-center gap-3 text-xs">
+                  <span className="font-mono text-slate-600">{d.day}</span>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
+                  </div>
+                  <span className="text-right font-semibold text-slate-800">
+                    {formatRupees(d.collected_paise)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
       {/* Fleet Running Costs & Reliability + Instructor Hours + Funnel */}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -166,6 +202,7 @@ export function ReportsPage() {
   const qc = useQueryClient();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [exportCode, setExportCode] = useState('income_by_course');
   const [copiedToken, setCopiedToken] = useState('');
 
   const { data, isLoading } = useQuery({
@@ -198,19 +235,26 @@ export function ReportsPage() {
           <p className="text-sm text-slate-500">Live financial, fleet, instructor, and conversion metrics.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <select
+            aria-label="CSV report type"
+            value={exportCode}
+            onChange={(e) => setExportCode(e.target.value)}
+            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700"
+          >
+            <option value="income_by_course">Income by Course</option>
+            <option value="outstanding">Outstanding Dues</option>
+            <option value="collections_daily">Daily Collections</option>
+            <option value="vehicle_costs">Vehicle Costs</option>
+            <option value="pass_rate">First-Attempt Pass Rate</option>
+            <option value="enquiry_funnel">Enquiry Funnel</option>
+            <option value="instructor_hours">Instructor Hours</option>
+          </select>
           <a
-            href="/api/v1/reports/export/income_by_course"
+            href={`/api/v1/reports/export/${exportCode}`}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
           >
             <Download className="h-3.5 w-3.5" />
-            Export Income CSV
-          </a>
-          <a
-            href="/api/v1/reports/export/outstanding"
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Export Dues CSV
+            Export CSV
           </a>
           <button
             type="button"
