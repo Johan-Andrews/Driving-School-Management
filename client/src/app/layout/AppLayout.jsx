@@ -16,6 +16,11 @@ export function AppLayout() {
   const isAuthScreen = location.pathname === '/login' || location.pathname === '/register';
 
   const visibleNav = allNavItems.filter((item) => {
+    if (user?.role === 'owner') {
+      if (item.path === '/' || item.label?.toLowerCase().includes('book lesson')) {
+        return false;
+      }
+    }
     if (!item.roles || item.roles.length === 0) return true;
     return user && item.roles.includes(user.role);
   });

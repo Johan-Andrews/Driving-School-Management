@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
@@ -26,6 +27,9 @@ const EMPTY_FORM = {
 
 export function InstructorsPage() {
   const qc = useQueryClient();
+  const [searchParams] = useSearchParams();
+  const [q, setQ] = useState('');
+  const [showCreate, setShowCreate] = useState(searchParams.get('add') === '1');
   const [q, setQ] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
