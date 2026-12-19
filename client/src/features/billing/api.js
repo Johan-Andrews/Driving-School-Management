@@ -1,5 +1,9 @@
 import { apiFetch } from '../../app/api/http.js';
 
+export function listInvoices() {
+  return apiFetch('/billing/invoices');
+}
+
 export function createEnrollmentInvoice(enrollmentId) {
   return apiFetch(`/billing/invoices/enrollment/${enrollmentId}`, { method: 'POST' });
 }

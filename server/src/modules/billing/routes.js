@@ -13,6 +13,10 @@ import * as service from './service.js';
 
 export const router = Router();
 
+router.get('/invoices', requireAuth, requireRole('owner', 'office_staff'), (_req, res) => {
+  return ok(res, service.listInvoices());
+});
+
 router.post('/invoices/enrollment/:enrollmentId', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
   return created(res, service.createInvoiceForEnrollment(Number(req.params.enrollmentId), req.user.id));
 });

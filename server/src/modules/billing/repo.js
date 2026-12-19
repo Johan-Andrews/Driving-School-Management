@@ -13,6 +13,18 @@ export function getLearner(id) {
   return getDb().prepare('SELECT * FROM learners WHERE id = ?').get(id);
 }
 
+export function listInvoices() {
+  return getDb().prepare(`
+    SELECT i.*, l.full_name AS learner_name, l.phone AS learner_phone,
+           COALESCE(b.paid_paise, 0) AS paid_paise,
+           COALESCE(b.balance_paise, i.total_paise) AS balance_paise
+    FROM invoices i
+    JOIN learners l ON l.id = i.learner_id
+    LEFT JOIN v_invoice_balance b ON b.invoice_id = i.id
+    ORDER BY i.created_at DESC, i.id DESC
+  `).all();
+}
+
 export function getInvoice(id) {
   return getDb().prepare('SELECT * FROM invoices WHERE id = ?').get(id);
 }
