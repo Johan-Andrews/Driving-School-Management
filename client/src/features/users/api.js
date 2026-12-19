@@ -11,6 +11,8 @@ export function fetchUsers(params = {}) {
 
 export const createUser = (payload) => apiFetch('/users', { method: 'POST', body: payload });
 export const updateUser = (id, payload) => apiFetch(`/users/${id}`, { method: 'PATCH', body: payload });
+export const deleteUser = (id) => apiFetch(`/users/${id}`, { method: 'DELETE' });
+export const restoreUser = (id) => apiFetch(`/users/${id}/restore`, { method: 'POST' });
 
 export function fetchInstructors(params = {}) {
   const qs = new URLSearchParams();

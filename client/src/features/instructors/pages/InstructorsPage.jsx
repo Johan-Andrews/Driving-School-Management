@@ -65,7 +65,13 @@ export function InstructorsPage() {
 
   const instructorsQ = useQuery({ queryKey: ['instructors'], queryFn: () => fetchInstructors() });
   const unlinkedQ = useQuery({ queryKey: ['instructors-unlinked'], queryFn: fetchUnlinkedUsers, enabled: isAdmin });
-  const timeOffQ = useQuery({ queryKey: ['instructors-time-off'], queryFn: () => fetchTimeOff() });
+  const timeOffQ = useQuery({
+    queryKey: ['instructors-time-off'],
+    queryFn: () => fetchTimeOff(),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: 5000,
+  });
 
   const instructors = instructorsQ.data || [];
   const activeInstructor =
@@ -121,9 +127,10 @@ export function InstructorsPage() {
 
   const decideTimeOffMut = useMutation({
     mutationFn: ({ id, status }) => updateTimeOffStatus(id, { status }),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['instructors-time-off'] });
-      showOk('Time off status updated.');
+      qc.invalidateQueries({ queryKey: ['daily-board'] });
+      showOk(vars.status === 'approved' ? 'Request accepted.' : 'Request rejected.');
     },
     onError: showError,
   });
@@ -490,7 +497,7 @@ export function InstructorsPage() {
                   <CalendarOff className="h-4 w-4 text-[#C81035]" /> Leave & Sick Days
                 </div>
 
-                {user?.role !== 'owner' && (
+                {user?.role === 'instructor' && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();

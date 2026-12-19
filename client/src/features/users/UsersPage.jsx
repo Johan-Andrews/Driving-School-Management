@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
-import { createUser, fetchUsers, updateUser } from './api.js';
+import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { useAuth } from '../../app/auth/AuthContext.jsx';
+import { createUser, deleteUser, fetchUsers, restoreUser, updateUser } from './api.js';
 import {
   Badge,
   Button,
@@ -22,17 +23,20 @@ const ROLES = ['owner', 'office_staff', 'instructor', 'learner', 'guardian'];
 const EMPTY_FORM = {
   role: 'office_staff',
   fullName: '',
+  idNumber: '',
   email: '',
   phone: '',
   password: '',
 };
 
 export function UsersPage() {
+  const { user: currentUser } = useAuth();
   const qc = useQueryClient();
   const [roleFilter, setRoleFilter] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
+  const [lastDeleted, setLastDeleted] = useState(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['users', { roleFilter }],
@@ -55,12 +59,29 @@ export function UsersPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
   });
 
+  const deleteMut = useMutation({
+    mutationFn: (u) => deleteUser(u.id),
+    onSuccess: (_res, u) => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      setLastDeleted({ id: u.id, fullName: u.full_name });
+    },
+  });
+
+  const restoreMut = useMutation({
+    mutationFn: (id) => restoreUser(id),
+    onSuccess: (_res, id) => {
+      qc.invalidateQueries({ queryKey: ['users'] });
+      if (lastDeleted?.id === id) setLastDeleted(null);
+    },
+  });
+
   function handleCreate(e) {
     e.preventDefault();
     setFormError('');
     createMut.mutate({
       role: form.role,
       fullName: form.fullName,
+      idNumber: form.idNumber || null,
       email: form.email || null,
       phone: form.phone || null,
       password: form.password,
@@ -70,6 +91,12 @@ export function UsersPage() {
   const users = data?.data || [];
 
   const columns = [
+    {
+      key: 'id_number',
+      label: 'ID Number',
+      cellClassName: 'whitespace-nowrap font-mono text-xs text-[#666666]',
+      render: (u) => u.id_number || '—',
+    },
     {
       key: 'full_name',
       label: 'Name',
@@ -104,10 +131,13 @@ export function UsersPage() {
     {
       key: 'is_active',
       label: 'Status',
-      sortValue: (u) => (u.is_active ? 'Active' : 'Disabled'),
-      render: (u) => (
-        <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
-      ),
+      sortValue: (u) => (u.deleted_at ? 'Deleted' : u.is_active ? 'Active' : 'Disabled'),
+      render: (u) =>
+        u.deleted_at ? (
+          <Badge color="red">Deleted</Badge>
+        ) : (
+          <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
+        ),
     },
   ];
 
@@ -135,7 +165,34 @@ export function UsersPage() {
         </select>
       </Card>
 
-      <ErrorBanner error={error || toggleActiveMut.error} />
+      {lastDeleted && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3C5CE] bg-[#FDE8EC] px-4 py-3 text-sm text-[#A30C2A]">
+          <span>
+            Deleted <strong>{lastDeleted.fullName}</strong>. You can undo this action.
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={restoreMut.isPending}
+              onClick={() => restoreMut.mutate(lastDeleted.id)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Undo Delete
+            </Button>
+            <button
+              type="button"
+              onClick={() => setLastDeleted(null)}
+              className="px-1 text-base font-semibold leading-none text-[#A30C2A] hover:text-[#171717]"
+              aria-label="Dismiss"
+            >
+              ×
+            </button>
+          </div>
+        </div>
+      )}
+
+      <ErrorBanner error={error || toggleActiveMut.error || deleteMut.error || restoreMut.error} />
       {isLoading ? (
         <LoadingSpinner />
       ) : users.length === 0 ? (
@@ -145,16 +202,42 @@ export function UsersPage() {
           rows={users}
           columns={columns}
           pageSize={8}
-          searchPlaceholder="Search name, email, phone, role..."
-          renderActions={(u) => (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
-            >
-              {u.is_active ? 'Disable' : 'Enable'}
-            </Button>
-          )}
+          searchPlaceholder="Search name, ID number, email, phone, role..."
+          renderActions={(u) =>
+            u.deleted_at ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={restoreMut.isPending}
+                onClick={() => restoreMut.mutate(u.id)}
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Undo Delete
+              </Button>
+            ) : (
+              <div className="flex items-center justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
+                >
+                  {u.is_active ? 'Disable' : 'Enable'}
+                </Button>
+                {currentUser?.id !== u.id && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={deleteMut.isPending}
+                    onClick={() => deleteMut.mutate(u)}
+                    className="border-[#F3C5CE] text-[#C81035] hover:bg-[#FDE8EC]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    Delete
+                  </Button>
+                )}
+              </div>
+            )
+          }
         />
       )}
 
@@ -180,6 +263,16 @@ export function UsersPage() {
               required
               value={form.fullName}
               onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+              className={inputClass}
+            />
+          </Field>
+          <Field label="ID Number" hint="Optional unique ID (e.g. EMP-001)">
+            <input
+              type="text"
+              maxLength={50}
+              placeholder="e.g. EMP-001"
+              value={form.idNumber}
+              onChange={(e) => setForm((f) => ({ ...f, idNumber: e.target.value }))}
               className={inputClass}
             />
           </Field>

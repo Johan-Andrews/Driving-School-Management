@@ -17,6 +17,7 @@ export const createUserSchema = z
   .object({
     role: z.enum(roles),
     fullName: z.string().trim().min(2).max(120),
+    idNumber: z.string().trim().max(50).optional().or(z.literal('')).nullable(),
     email: z.string().trim().email().optional().or(z.literal('')).nullable(),
     phone: z.string().trim().min(8).max(20).optional().or(z.literal('')).nullable(),
     password: z.string().min(8).max(128),
@@ -29,6 +30,7 @@ export const createUserSchema = z
 export const updateUserSchema = z.object({
   role: z.enum(roles).optional(),
   fullName: z.string().trim().min(2).max(120).optional(),
+  idNumber: z.string().trim().max(50).optional().or(z.literal('')).nullable(),
   email: z.string().trim().email().optional().or(z.literal('')).nullable(),
   phone: z.string().trim().min(8).max(20).optional().or(z.literal('')).nullable(),
   isActive: z.boolean().optional(),
