@@ -9,7 +9,7 @@ import * as repo from './repo.js';
 
 export const router = Router();
 
-router.get('/rates', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
+router.get('/rates', requireAuth, requireRole('owner'), (req, res) => {
   return ok(res, repo.listPayRates(req.query.instructorId ? Number(req.query.instructorId) : undefined));
 });
 
@@ -17,7 +17,7 @@ router.post('/rates', requireAuth, requireRole('owner'), validate(upsertPayRateS
   return created(res, repo.upsertPayRate(req.body));
 });
 
-router.post('/calculate', requireAuth, requireRole('owner', 'office_staff'), validate(calculatePayoutSchema), (req, res) => {
+router.post('/calculate', requireAuth, requireRole('owner'), validate(calculatePayoutSchema), (req, res) => {
   return created(res, repo.calculatePayout(req.body));
 });
 
