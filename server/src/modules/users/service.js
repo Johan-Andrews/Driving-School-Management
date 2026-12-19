@@ -74,3 +74,40 @@ export function updateUser(id, fields, actorId = null) {
 
   return updated;
 }
+
+export function listInstructors(query) {
+  const page = Number(query.page || 1);
+  const pageSize = Math.min(Number(query.pageSize || 50), 100);
+  const offset = (page - 1) * pageSize;
+
+  const { rows, total } = repo.listInstructors({
+    q: query.q,
+    isActive: query.isActive,
+    limit: pageSize,
+    offset,
+  });
+
+  return { data: rows, meta: { page, pageSize, total } };
+}
+
+export function getInstructorDetail(userId) {
+  const detail = repo.getInstructorDetailByUserId(userId);
+  if (!detail) throw notFound('Instructor not found');
+  return detail;
+}
+
+export function createInstructorAccount({ fullName, email = null, phone = null, password, actorId = null }) {
+  const user = createUser({
+    role: 'instructor',
+    fullName,
+    email,
+    phone,
+    password,
+    actorId,
+  });
+  return {
+    user,
+    profileLinked: false,
+    note: 'Instructor login created. Add vehicle certifications and shifts via the instructors module.',
+  };
+}
