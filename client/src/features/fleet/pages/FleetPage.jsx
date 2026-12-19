@@ -3,6 +3,7 @@ import { AlertTriangle, CarFront, Gauge, Plus, Trash2, Wrench } from 'lucide-rea
 import {
   createFuelLog,
   createVehicle,
+  deleteVehicle,
   createMaintenance,
   getFleetReports,
   listVehicles,
@@ -28,6 +29,8 @@ export default function FleetPage() {
   const [reports, setReports] = useState({ alerts: [], runningCost: [], reliability: [] });
   const [selectedId, setSelectedId] = useState(null);
   const [activeTab, setActiveTab] = useState('overview');
+  const [fleetPage, setFleetPage] = useState(1);
+  const pageSize = 5;
   const [query, setQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -61,6 +64,9 @@ export default function FleetPage() {
       vehicle.registration_no?.toLowerCase().includes(normalized)
     );
   }, [vehicles, query]);
+
+  const fleetPages = Math.max(1, Math.ceil(visibleVehicles.length / pageSize));
+  const pagedVehicles = visibleVehicles.slice((fleetPage - 1) * pageSize, fleetPage * pageSize);
 
   const counts = useMemo(() => ({
     available: vehicles.filter((vehicle) => vehicle.status === 'available').length,
@@ -108,13 +114,17 @@ export default function FleetPage() {
     }
   }
 
-  async function removeVehicle() {
+  async function removeVehicle(hardDelete = false) {
     if (!selectedVehicle) return;
-    if (!window.confirm(`Retire ${selectedVehicle.fleet_no}? Historical records will be preserved.`)) return;
+    const confirmed = hardDelete
+      ? window.confirm(`Permanently delete ${selectedVehicle.fleet_no}? This only works if it has no operational history.`)
+      : window.confirm(`Retire ${selectedVehicle.fleet_no}? Historical records will be preserved.`);
+    if (!confirmed) return;
     setSaving(true);
     setError('');
     try {
-      await retireVehicle(selectedVehicle.id);
+      if (hardDelete) await deleteVehicle(selectedVehicle.id);
+      else await retireVehicle(selectedVehicle.id);
       const rows = await listVehicles();
       setVehicles(rows);
       setSelectedId(rows.find((vehicle) => vehicle.status !== 'retired')?.id || null);
@@ -215,13 +225,16 @@ export default function FleetPage() {
             <div className="px-2 pb-3 pt-1">
               <input
                 value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setFleetPage(1);
+                }}
                 placeholder="Search fleet number or registration"
                 className={inputClass}
               />
             </div>
             <div className="space-y-1">
-              {visibleVehicles.map((vehicle) => (
+              {pagedVehicles.map((vehicle) => (
                 <button
                   key={vehicle.id}
                   type="button"
@@ -239,6 +252,15 @@ export default function FleetPage() {
                   </Badge>
                 </button>
               ))}
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-[#F2E9E5] px-2 pt-3">
+              <span className="text-xs font-semibold text-[#666666]">
+                {visibleVehicles.length === 0 ? '0 of 0' : `${fleetPage} of ${fleetPages}`}
+              </span>
+              <div className="flex gap-2">
+                <Button size="sm" variant="secondary" disabled={fleetPage <= 1} onClick={() => setFleetPage((page) => Math.max(1, page - 1))}>Previous</Button>
+                <Button size="sm" variant="secondary" disabled={fleetPage >= fleetPages} onClick={() => setFleetPage((page) => Math.min(fleetPages, page + 1))}>Next</Button>
+              </div>
             </div>
           </Card>
 
@@ -263,9 +285,12 @@ export default function FleetPage() {
                         </Button>
                       )}
                       {selectedVehicle.status !== 'retired' && (
-                        <Button variant="outline" onClick={removeVehicle} disabled={saving}>
-                          <Trash2 className="h-4 w-4" /> Retire
-                        </Button>
+                        <>
+                          <Button variant="outline" onClick={() => removeVehicle(false)} disabled={saving}>Retire</Button>
+                          <Button variant="outline" onClick={() => removeVehicle(true)} disabled={saving}>
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </Button>
+                        </>
                       )}
                     </div>
                   </div>

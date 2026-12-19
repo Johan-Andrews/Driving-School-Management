@@ -1,4 +1,5 @@
 import { getDb } from '../../config/db.js';
+import { conflict } from '../../shared/errors.js';
 
 export function listVehicles() {
   return getDb().prepare('SELECT * FROM vehicles ORDER BY fleet_no').all();
@@ -27,6 +28,28 @@ export function createVehicle(input) {
     input.odometerKm ?? null,
   );
   return getVehicle(result.lastInsertRowid);
+}
+
+export function deleteVehicle(id) {
+  const db = getDb();
+  const references = db.prepare(`
+    SELECT
+      (SELECT COUNT(*) FROM lessons WHERE vehicle_id = ?) AS lessons,
+      (SELECT COUNT(*) FROM vehicle_documents WHERE vehicle_id = ?) AS documents,
+      (SELECT COUNT(*) FROM vehicle_maintenance WHERE vehicle_id = ?) AS maintenance,
+      (SELECT COUNT(*) FROM fuel_logs WHERE vehicle_id = ?) AS fuel_logs,
+      (SELECT COUNT(*) FROM vehicle_incidents WHERE vehicle_id = ?) AS incidents,
+      (SELECT COUNT(*) FROM traffic_fines WHERE vehicle_id = ?) AS fines,
+      (SELECT COUNT(*) FROM vehicle_downtime WHERE vehicle_id = ?) AS downtime
+  `).get(id, id, id, id, id, id, id);
+
+  const hasReferences = Object.values(references).some((count) => count > 0);
+  if (hasReferences) {
+    throw conflict('Vehicle has operational history and cannot be deleted; retire it instead');
+  }
+
+  db.prepare('DELETE FROM vehicles WHERE id = ?').run(id);
+  return { id, deleted: true };
 }
 
 export function retireVehicle(id) {
