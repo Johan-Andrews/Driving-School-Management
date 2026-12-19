@@ -47,7 +47,12 @@ export function createBreakdownIncident(vehicleId, input, actorId) {
     db.prepare("UPDATE vehicles SET status = 'broken_down', updated_at = ? WHERE id = ?")
       .run(now, vehicleId);
 
-    return db.prepare('SELECT * FROM vehicles WHERE id = ?').get(vehicleId);
+    const vehicle = db.prepare('SELECT * FROM vehicles WHERE id = ?').get(vehicleId);
+    return {
+      ...vehicle,
+      incidentId: incident.lastInsertRowid,
+      incidentStartedAt: now,
+    };
   })();
 }
 
