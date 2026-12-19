@@ -61,3 +61,25 @@ export function changePassword(req, res, next) {
     next(err);
   }
 }
+
+export function getProfile(req, res, next) {
+  try {
+    return ok(res, service.getProfile(req.user.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function updateProfile(req, res, next) {
+  try {
+    const { user, profile, token } = service.updateProfile(req.user.id, req.body);
+    res.cookie('fg_token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    return ok(res, { user, profile });
+  } catch (err) {
+    next(err);
+  }
+}

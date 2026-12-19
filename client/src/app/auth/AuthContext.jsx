@@ -38,6 +38,15 @@ export function AuthProvider({ children }) {
     return res;
   }
 
+  async function updateProfile(payload) {
+    const res = await apiFetch('/auth/profile', {
+      method: 'PATCH',
+      body: payload,
+    });
+    qc.setQueryData(['auth', 'me'], res.user);
+    return res;
+  }
+
   async function logout() {
     await apiFetch('/auth/logout', { method: 'POST' });
     qc.setQueryData(['auth', 'me'], null);
@@ -45,7 +54,7 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user: data || null, isLoading, login, register, logout }}>
+    <AuthContext.Provider value={{ user: data || null, isLoading, login, register, updateProfile, logout }}>
       {children}
     </AuthContext.Provider>
   );

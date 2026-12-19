@@ -7,6 +7,7 @@ import {
   loginSchema,
   registerSchema,
   resetPasswordSchema,
+  updateProfileSchema,
 } from './schema.js';
 import * as ctrl from './controller.js';
 
@@ -16,6 +17,8 @@ router.post('/login', validate(loginSchema), ctrl.login);
 router.post('/register', validate(registerSchema), ctrl.register);
 router.post('/logout', ctrl.logout);
 router.get('/me', requireAuth, ctrl.me);
+router.get('/profile', requireAuth, ctrl.getProfile);
+router.patch('/profile', requireAuth, validate(updateProfileSchema), ctrl.updateProfile);
 router.post('/forgot-password', validate(forgotPasswordSchema), ctrl.forgotPassword);
 router.post('/reset-password', validate(resetPasswordSchema), ctrl.resetPassword);
 router.post('/change-password', requireAuth, validate(changePasswordSchema), ctrl.changePassword);

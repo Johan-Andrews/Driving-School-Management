@@ -79,7 +79,7 @@ function QuickLink({ to, icon: Icon, label, description }) {
 }
 
 function OwnerDashboard({ user, data }) {
-  const { counts, usersByRole = [], upcomingDlTests = [], licenceAlerts = [], recentAudit = [] } = data;
+  const { counts, upcomingDlTests = [], licenceAlerts = [], recentAudit = [] } = data;
 
   return (
     <div className="space-y-6">
@@ -193,47 +193,33 @@ function OwnerDashboard({ user, data }) {
         </Card>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card>
-          <h2 className="mb-4 text-base font-bold text-[#171717]">Active Accounts by Role</h2>
-          <ul className="space-y-2 text-sm">
-            {usersByRole.map((r) => (
-              <li key={r.role} className="flex items-center justify-between rounded-xl bg-[#FCE6DC]/45 px-3.5 py-2.5">
-                <span className="capitalize text-[#171717]">{r.role.replace('_', ' ')}</span>
-                <span className="font-extrabold text-[#C81035]">{r.count}</span>
+      <Card>
+        <div className="mb-4 flex items-center justify-between">
+          <h2 className="text-base font-bold text-[#171717]">Recent Audit Activity</h2>
+          <Link to="/audit" className="text-xs font-semibold text-[#C81035] hover:underline">
+            View all
+          </Link>
+        </div>
+        {recentAudit.length === 0 ? (
+          <p className="text-sm text-[#666666]">No activity logged yet.</p>
+        ) : (
+          <ul className="divide-y divide-[#F2E9E5] text-sm">
+            {recentAudit.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div className="flex items-center gap-2">
+                  <Badge color="neutral">{a.action}</Badge>
+                  <span className="font-medium text-[#171717]">{a.actor_name || 'System'}</span>
+                  <span className="text-xs text-[#666666]">
+                    ({a.entity_type}
+                    {a.entity_id ? ` #${a.entity_id}` : ''})
+                  </span>
+                </div>
+                <span className="text-xs text-[#666666]">{formatDateIST(a.at)}</span>
               </li>
             ))}
           </ul>
-        </Card>
-
-        <Card className="lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#171717]">Recent Audit Activity</h2>
-            <Link to="/audit" className="text-xs font-semibold text-[#C81035] hover:underline">
-              View all
-            </Link>
-          </div>
-          {recentAudit.length === 0 ? (
-            <p className="text-sm text-[#666666]">No activity logged yet.</p>
-          ) : (
-            <ul className="divide-y divide-[#F2E9E5] text-sm">
-              {recentAudit.map((a) => (
-                <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <Badge color="neutral">{a.action}</Badge>
-                    <span className="font-medium text-[#171717]">{a.actor_name || 'System'}</span>
-                    <span className="text-xs text-[#666666]">
-                      ({a.entity_type}
-                      {a.entity_id ? ` #${a.entity_id}` : ''})
-                    </span>
-                  </div>
-                  <span className="text-xs text-[#666666]">{formatDateIST(a.at)}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-      </div>
+        )}
+      </Card>
     </div>
   );
 }

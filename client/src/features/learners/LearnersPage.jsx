@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, Search } from 'lucide-react';
-import { createLearner, fetchLearners } from './api.js';
+import { Plus, Search, Trash2 } from 'lucide-react';
+import { createLearner, deleteLearner, fetchLearners } from './api.js';
 import { useAuth } from '../../app/auth/AuthContext.jsx';
 import {
   Badge,
@@ -30,7 +30,7 @@ const EMPTY_FORM = {
   email: '',
   area: '',
   pickupAddress: '',
-  wantsVehicle: 'car',
+  wantsVehicles: ['car'],
   hasLearnerLicence: false,
   prefersFemaleInstructor: false,
 };
@@ -47,6 +47,8 @@ export function LearnersPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [duplicate, setDuplicate] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleteError, setDeleteError] = useState('');
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['learners', { q, status, page }],
@@ -68,6 +70,26 @@ export function LearnersPage() {
     },
   });
 
+  const deleteMut = useMutation({
+    mutationFn: deleteLearner,
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['learners'] });
+      setDeleteTarget(null);
+      setDeleteError('');
+    },
+    onError: (err) => setDeleteError(err.message),
+  });
+
+  function toggleVehicle(v) {
+    setForm((f) => {
+      const exists = f.wantsVehicles.includes(v);
+      return {
+        ...f,
+        wantsVehicles: exists ? f.wantsVehicles.filter((x) => x !== v) : [...f.wantsVehicles, v],
+      };
+    });
+  }
+
   function handleSubmit(e) {
     e.preventDefault();
     setFormError('');
@@ -76,7 +98,8 @@ export function LearnersPage() {
       ...form,
       phone: form.phone || null,
       email: form.email || null,
-      wantsVehicle: form.wantsVehicle || null,
+      wantsVehicles: form.wantsVehicles,
+      wantsVehicle: form.wantsVehicles[0] || null,
     });
   }
 
@@ -160,16 +183,34 @@ export function LearnersPage() {
                   </td>
                   <td className="px-4 py-3 text-[#171717]">{l.phone || '—'}</td>
                   <td className="px-4 py-3 text-[#666666]">{l.area || '—'}</td>
-                  <td className="px-4 py-3 capitalize text-[#666666]">{l.wants_vehicle || '—'}</td>
+                  <td className="px-4 py-3 capitalize text-[#666666]">
+                    {(l.wants_vehicles || l.wants_vehicle || '—').replace(',', ', ')}
+                  </td>
                   <td className="px-4 py-3">
                     <Badge color={STATUS_COLOR[l.status] || 'slate'} className="capitalize">
                       {l.status}
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Link to={`/learners/${l.id}`} className="text-xs font-medium text-[#C81035] hover:underline">
-                      View 360°
-                    </Link>
+                    <div className="inline-flex items-center gap-3">
+                      <Link to={`/learners/${l.id}`} className="text-xs font-medium text-[#C81035] hover:underline">
+                        View 360°
+                      </Link>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDeleteError('');
+                            setDeleteTarget(l);
+                          }}
+                          className="cursor-pointer rounded-full p-1 text-[#888888] transition hover:bg-[#FDE8EC] hover:text-[#C81035]"
+                          title="Delete learner"
+                          aria-label={`Delete ${l.full_name}`}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -239,15 +280,29 @@ export function LearnersPage() {
                 className={inputClass}
               />
             </Field>
-            <Field label="Vehicle Wanted">
-              <select
-                value={form.wantsVehicle}
-                onChange={(e) => setForm((f) => ({ ...f, wantsVehicle: e.target.value }))}
-                className={inputClass}
-              >
-                <option value="car">Car</option>
-                <option value="scooter">Scooter</option>
-              </select>
+            <Field label="Vehicles Wanted" hint="Select one or more">
+              <div className="flex flex-wrap gap-2 pt-1">
+                {[
+                  { value: 'car', label: 'Car' },
+                  { value: 'scooter', label: 'Scooter' },
+                ].map((opt) => {
+                  const selected = form.wantsVehicles.includes(opt.value);
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => toggleVehicle(opt.value)}
+                      className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition ${
+                        selected
+                          ? 'bg-[#C81035] text-white shadow-sm'
+                          : 'border border-[#E6DCD7] bg-white text-[#666666] hover:border-[#C81035] hover:text-[#171717]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
             </Field>
           </div>
           <Field label="Pick-up Address">
@@ -285,6 +340,26 @@ export function LearnersPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      <Modal open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Delete Learner">
+        <ErrorBanner error={deleteError} />
+        <p className="text-sm text-[#171717]">
+          Are you sure you want to delete <strong>{deleteTarget?.full_name}</strong> ({deleteTarget?.learner_code})?
+          This cannot be undone.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button variant="outline" onClick={() => setDeleteTarget(null)}>
+            Cancel
+          </Button>
+          <Button
+            variant="danger"
+            disabled={deleteMut.isPending}
+            onClick={() => deleteMut.mutate(deleteTarget.id)}
+          >
+            {deleteMut.isPending ? 'Deleting...' : 'Delete Learner'}
+          </Button>
+        </div>
       </Modal>
     </div>
   );

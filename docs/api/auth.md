@@ -24,6 +24,13 @@ JWT authentication stored in httpOnly `fg_token` cookie (`sameSite: lax`).
 - Requires auth.
 - Response `200`: `{ data: { user } }`
 
+### `GET /api/v1/auth/profile`
+- Requires auth. Returns full profile details for the signed-in user (and linked `learner` summary if `role === 'learner'`).
+
+### `PATCH /api/v1/auth/profile`
+- Requires auth. Updates basic info (`fullName`, `email`, `phone`, and for learners `area` / `pickupAddress`), refreshes the `fg_token` cookie, and logs `auth.profile_updated`.
+- Response `200`: `{ data: { user, profile } }`
+
 ### `POST /api/v1/auth/forgot-password`
 - Public. Accepts `{ identifier }`. Stubbed delivery; in non-production includes `devResetToken` (15-min JWT) for local testing.
 - Response `200`: `{ data: { sent: true, message, devResetToken? } }`

@@ -35,6 +35,7 @@ export const createLearnerSchema = z.object({
   pincode: z.string().trim().max(12).optional().nullable(),
   pickupAddress: z.string().trim().max(200).optional().nullable(),
   wantsVehicle: z.enum(['scooter', 'car']).optional().or(z.literal('')).nullable(),
+  wantsVehicles: z.array(z.enum(['scooter', 'car'])).optional(),
   hasLearnerLicence: z.boolean().optional().default(false),
   prefersFemaleInstructor: z.boolean().optional().default(false),
   preferredSlotNote: z.string().trim().max(200).optional().nullable(),

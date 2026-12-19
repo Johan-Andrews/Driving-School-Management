@@ -44,6 +44,14 @@ export function updateLearner(req, res, next) {
   }
 }
 
+export function deleteLearner(req, res, next) {
+  try {
+    return ok(res, service.deleteLearner(req.params.id, req.user.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
 export function getLearnerHistory(req, res, next) {
   try {
     return ok(res, service.getLearnerHistory(req.params.id, req.user));

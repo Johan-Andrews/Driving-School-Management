@@ -28,6 +28,10 @@ Manages learner profiles (deduped by unique phone), documents (stored outside we
 ### `PATCH /api/v1/learners/:id`
 - Roles: `owner`, `office_staff`
 
+### `DELETE /api/v1/learners/:id`
+- Roles: `owner`, `office_staff`
+- Deletes a learner (and their enquiries/documents/guardian links). Returns `409 CANNOT_DELETE_LEARNER` if the learner already has enrollments, lessons, invoices, payments, or licence records.
+
 ### `GET /api/v1/learners/:id/history`
 - Roles: staff/instructor, own `learner`, or linked `guardian`.
 - Returns `{ learner, guardians, documents, enquiries, enrollments, lessons, licenceApplications, invoices, balance, progress, readiness }`.

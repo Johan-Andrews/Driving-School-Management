@@ -404,4 +404,42 @@ describe('Member A modules: auth, users, learners, enquiries, enrollments, licen
     const learnerAgent = await loginAs(app, 'aarav@example.com');
     expect((await learnerAgent.get('/api/v1/users/instructors')).status).toBe(403);
   });
+
+  it('allows any logged-in user to view and update their own basic profile', async () => {
+    const staff = await loginAs(app, 'office@firstgear.in');
+    const getRes = await staff.get('/api/v1/auth/profile');
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.data.email).toBe('office@firstgear.in');
+
+    const patchRes = await staff.patch('/api/v1/auth/profile').send({
+      fullName: 'Sneha Joshi-Patil',
+      email: 'office@firstgear.in',
+      phone: '9822000099',
+    });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.data.user.fullName).toBe('Sneha Joshi-Patil');
+    expect(patchRes.body.data.profile.phone).toBe('9822000099');
+  });
+
+  it('supports selecting multiple vehicles for a new learner and deleting learners safely', async () => {
+    const staff = await loginAs(app, 'office@firstgear.in');
+
+    const createRes = await staff.post('/api/v1/learners').send({
+      fullName: 'Multi Vehicle Learner',
+      phone: '9822098765',
+      wantsVehicles: ['car', 'scooter'],
+    });
+    expect(createRes.status).toBe(201);
+    expect(createRes.body.data.wants_vehicle).toBe('car');
+
+    // Deleting a learner with existing enrollments/lessons must be blocked with 409
+    const blockedDel = await staff.delete('/api/v1/learners/1');
+    expect(blockedDel.status).toBe(409);
+    expect(blockedDel.body.error.code).toBe('CANNOT_DELETE_LEARNER');
+
+    // Deleting a fresh prospect learner succeeds
+    const delRes = await staff.delete(`/api/v1/learners/${createRes.body.data.id}`);
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.data.deleted).toBe(true);
+  });
 });

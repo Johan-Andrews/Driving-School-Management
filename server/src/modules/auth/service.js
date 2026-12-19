@@ -161,3 +161,45 @@ export function register(body) {
 
   return { user: payload, token, learnerId, guardianId: null, linkedLearnerId: null };
 }
+
+export function getProfile(userId) {
+  const profile = repo.getProfileByUserId(userId);
+  if (!profile || !profile.is_active) {
+    throw unauthorized('Account not found');
+  }
+  return profile;
+}
+
+export function updateProfile(userId, body) {
+  const existing = repo.getProfileByUserId(userId);
+  if (!existing || !existing.is_active) {
+    throw unauthorized('Account not found');
+  }
+
+  const profile = repo.updateProfileTx(userId, {
+    fullName: body.fullName,
+    email: body.email || null,
+    phone: body.phone || null,
+    area: body.area,
+    pickupAddress: body.pickupAddress,
+  });
+
+  const payload = {
+    id: profile.id,
+    role: profile.role,
+    fullName: profile.full_name,
+    email: profile.email,
+    phone: profile.phone,
+  };
+  const token = jwt.sign(payload, env.jwtSecret, { expiresIn: '7d' });
+
+  recordAudit({
+    actorId: profile.id,
+    action: 'auth.profile_updated',
+    entityType: 'user',
+    entityId: profile.id,
+    changes: { full_name: profile.full_name, email: profile.email, phone: profile.phone },
+  });
+
+  return { user: payload, profile, token };
+}

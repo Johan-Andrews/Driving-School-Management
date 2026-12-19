@@ -86,6 +86,37 @@ export function updateLearner(id, body, actorId = null) {
   return updated;
 }
 
+export function deleteLearner(id, actorId = null) {
+  const existing = repo.getLearnerById(id);
+  if (!existing) throw notFound('Learner not found');
+
+  const deps = repo.getLearnerDependencies(id);
+  const blocking = [];
+  if (deps.enrollments > 0) blocking.push(`${deps.enrollments} enrollment(s)`);
+  if (deps.lessons > 0) blocking.push(`${deps.lessons} lesson(s)`);
+  if (deps.invoices > 0) blocking.push(`${deps.invoices} invoice(s)`);
+  if (deps.payments > 0) blocking.push(`${deps.payments} payment(s)`);
+  if (deps.licence_applications > 0) blocking.push(`${deps.licence_applications} licence record(s)`);
+
+  if (blocking.length > 0) {
+    throw conflict(
+      `Cannot delete ${existing.full_name} because they have ${blocking.join(', ')}. Mark them as inactive instead.`,
+      'CANNOT_DELETE_LEARNER',
+      deps
+    );
+  }
+
+  repo.deleteLearnerTx(id);
+  recordAudit({
+    actorId,
+    action: 'learner.deleted',
+    entityType: 'learner',
+    entityId: existing.id,
+    changes: { full_name: existing.full_name, phone: existing.phone },
+  });
+  return { deleted: true, id: existing.id };
+}
+
 export function getLearnerHistory(id, user) {
   const learner = getLearner(id, user);
   const isStaffOrInstructor = ['owner', 'office_staff', 'instructor'].includes(user.role);
