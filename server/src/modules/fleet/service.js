@@ -16,6 +16,11 @@ export function deleteVehicle(vehicleId) {
   return repo.deleteVehicle(vehicleId);
 }
 
+export function unretireVehicle(vehicleId) {
+  if (!repo.getVehicle(vehicleId)) throw notFound('Vehicle not found');
+  return repo.unretireVehicle(vehicleId);
+}
+
 export function retireVehicle(vehicleId) {
   if (!repo.getVehicle(vehicleId)) throw notFound('Vehicle not found');
   return repo.retireVehicle(vehicleId);

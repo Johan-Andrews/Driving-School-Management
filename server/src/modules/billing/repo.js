@@ -341,6 +341,7 @@ export function addInvoiceFee(invoiceId, input) {
           gst_total_paise = gst_total_paise + ?,
           government_fees_total_paise = government_fees_total_paise + ?,
           total_paise = total_paise + ?,
+          status = CASE WHEN status = 'paid' THEN 'partially_paid' ELSE status END,
           updated_at = datetime('now')
       WHERE id = ?
     `).run(

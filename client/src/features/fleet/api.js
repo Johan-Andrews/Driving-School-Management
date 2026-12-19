@@ -8,6 +8,10 @@ export function createVehicle(body) {
   return apiFetch('/fleet/vehicles', { method: 'POST', body });
 }
 
+export function unretireVehicle(vehicleId) {
+  return apiFetch(`/fleet/vehicles/${vehicleId}/unretire`, { method: 'PATCH' });
+}
+
 export function deleteVehicle(vehicleId) {
   return apiFetch(`/fleet/vehicles/${vehicleId}?hard=true`, { method: 'DELETE' });
 }

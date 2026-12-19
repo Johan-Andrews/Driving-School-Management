@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ClipboardList, Lock, Star } from 'lucide-react';
 import { formatDateIST } from '../../../shared/utils/format.js';
@@ -6,9 +6,26 @@ import { fetchHandover, fetchInstructorsList } from '../api.js';
 
 export function HandoverPage() {
   const [instructorId, setInstructorId] = useState('');
+  const [instructorQuery, setInstructorQuery] = useState('');
+  const [instructorPage, setInstructorPage] = useState(1);
+  const pageSize = 5;
   const instructorsQ = useQuery({ queryKey: ['instructors'], queryFn: fetchInstructorsList });
   const instructors = instructorsQ.data || [];
-  const activeId = instructorId || (instructors[0] ? String(instructors[0].id) : '');
+  const sortedInstructors = useMemo(
+    () => [...instructors].sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '')),
+    [instructors]
+  );
+  const filteredInstructors = useMemo(() => {
+    const normalized = instructorQuery.trim().toLowerCase();
+    return sortedInstructors.filter((instructor) =>
+      !normalized ||
+      instructor.full_name?.toLowerCase().includes(normalized) ||
+      instructor.phone?.toLowerCase().includes(normalized)
+    );
+  }, [sortedInstructors, instructorQuery]);
+  const instructorPageCount = Math.max(1, Math.ceil(filteredInstructors.length / pageSize));
+  const pagedInstructors = filteredInstructors.slice((instructorPage - 1) * pageSize, instructorPage * pageSize);
+  const activeId = instructorId || (sortedInstructors[0] ? String(sortedInstructors[0].id) : '');
 
   const handoverQ = useQuery({
     queryKey: ['handover', activeId],
@@ -27,15 +44,34 @@ export function HandoverPage() {
             Staff-only briefing when an instructor goes on leave: learners, countdown, skills, and private handover notes.
           </p>
         </div>
-        <select
-          value={activeId}
-          onChange={(e) => setInstructorId(e.target.value)}
-          className="rounded-lg border border-[#E6DCD7] bg-white px-3 py-2 text-sm font-medium text-[#171717]"
-        >
-          {instructors.map((i) => (
-            <option key={i.id} value={i.id}>{i.full_name}</option>
-          ))}
-        </select>
+        <div className="w-full max-w-sm rounded-xl border border-[#E6DCD7] bg-white p-3">
+          <input
+            value={instructorQuery}
+            onChange={(event) => { setInstructorQuery(event.target.value); setInstructorPage(1); }}
+            placeholder="Search instructor name or phone"
+            className="w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm"
+          />
+          <div className="mt-2 max-h-44 space-y-1 overflow-y-auto">
+            {pagedInstructors.map((instructor) => (
+              <button
+                key={instructor.id}
+                type="button"
+                onClick={() => setInstructorId(String(instructor.id))}
+                className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm ${String(instructor.id) === activeId ? 'bg-[#171717] text-white' : 'hover:bg-[#FFF3EC]'}`}
+              >
+                <span className="font-medium">{instructor.full_name}</span>
+                {instructor.phone && <span className="text-xs opacity-70">{instructor.phone}</span>}
+              </button>
+            ))}
+          </div>
+          <div className="mt-2 flex items-center justify-between border-t border-[#F2E9E5] pt-2">
+            <span className="text-xs text-[#666666]">{filteredInstructors.length === 0 ? '0 of 0' : `${instructorPage} of ${instructorPageCount}`}</span>
+            <div className="flex gap-1">
+              <button type="button" disabled={instructorPage <= 1} onClick={() => setInstructorPage((page) => Math.max(1, page - 1))} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-40">Previous</button>
+              <button type="button" disabled={instructorPage >= instructorPageCount} onClick={() => setInstructorPage((page) => Math.min(instructorPageCount, page + 1))} className="rounded-lg border px-2 py-1 text-xs disabled:opacity-40">Next</button>
+            </div>
+          </div>
+        </div>
       </div>
 
       {handoverQ.isLoading ? (

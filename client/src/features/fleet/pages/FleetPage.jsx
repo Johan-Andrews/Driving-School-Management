@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CarFront, Gauge, Plus, Trash2, Wrench } from 'lucide-react';
+import { AlertTriangle, CarFront, Gauge, Plus, RotateCcw, Trash2, Wrench } from 'lucide-react';
 import {
   createFuelLog,
   createVehicle,
@@ -9,6 +9,7 @@ import {
   listVehicles,
   reportBreakdown,
   retireVehicle,
+  unretireVehicle,
 } from '../api.js';
 import {
   Badge,
@@ -128,6 +129,26 @@ export default function FleetPage() {
       const rows = await listVehicles();
       setVehicles(rows);
       setSelectedId(rows.find((vehicle) => vehicle.status !== 'retired')?.id || null);
+      setReports(await getFleetReports());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function makeVehicleAvailable() {
+    if (!selectedVehicle) return;
+    setSaving(true);
+    setError('');
+    try {
+      const updatedVehicle = await unretireVehicle(selectedVehicle.id);
+      setVehicles((rows) => rows.map((vehicle) =>
+        vehicle.id === updatedVehicle.id ? updatedVehicle : vehicle
+      ));
+      const rows = await listVehicles();
+      setVehicles(rows);
+      setSelectedId(selectedVehicle.id);
       setReports(await getFleetReports());
     } catch (err) {
       setError(err.message);
@@ -283,6 +304,16 @@ export default function FleetPage() {
                         <Button variant="danger" onClick={() => breakDown(selectedVehicle.id)}>
                           <AlertTriangle className="h-4 w-4" /> Report breakdown
                         </Button>
+                      )}
+                      {selectedVehicle.status === 'retired' && (
+                        <>
+                          <Button variant="secondary" onClick={makeVehicleAvailable} disabled={saving}>
+                            <RotateCcw className="h-4 w-4" /> Unretire
+                          </Button>
+                          <Button variant="outline" onClick={() => removeVehicle(true)} disabled={saving}>
+                            <Trash2 className="h-4 w-4" /> Delete
+                          </Button>
+                        </>
                       )}
                       {selectedVehicle.status !== 'retired' && (
                         <>

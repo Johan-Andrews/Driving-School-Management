@@ -48,6 +48,7 @@ export default function BillingPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [paymentAlert, setPaymentAlert] = useState('');
 
   async function loadData(selectedInvoiceId) {
     setLoading(true);
@@ -140,14 +141,30 @@ export default function BillingPage() {
   async function recordPayment(event) {
     event.preventDefault();
     if (!invoice) return;
+    const balance = Number(invoice.balance?.balance_paise ?? invoice.total_paise);
+    if (balance <= 0) {
+      const message = 'This invoice is already paid. No additional payment is required.';
+      setError(message);
+      setPaymentAlert(message);
+      return;
+    }
+    const payingPaise = rupeesToPaise(paymentRupees);
+    if (payingPaise > balance) {
+      const message = 'PAYING AMOUNT IS GREATER THAN BALANCE';
+      setError(message);
+      setPaymentAlert(message);
+      return;
+    }
     setSaving(true);
     setError('');
+    setPaymentAlert('');
     try {
-      await recordInvoicePayment(invoice.id, { amountPaise: rupeesToPaise(paymentRupees), method: 'upi' });
+      await recordInvoicePayment(invoice.id, { amountPaise: payingPaise, method: 'upi' });
       await loadData(invoice.id);
       setPaymentRupees('');
     } catch (err) {
       setError(err.message);
+      setPaymentAlert(err.message);
     } finally {
       setSaving(false);
     }
@@ -317,9 +334,14 @@ export default function BillingPage() {
                 <Card>
                   <h3 className="text-sm font-bold text-[#171717]">Record UPI payment</h3>
                   <form onSubmit={recordPayment} className="mt-3 flex gap-2">
-                    <Field label="Amount (₹)"><input type="number" min="1" step="0.01" required value={paymentRupees} onChange={(event) => setPaymentRupees(event.target.value)} className={inputClass} /></Field>
-                    <div className="flex items-end"><Button type="submit" disabled={saving}>Record</Button></div>
+                    <Field label="Amount (₹)"><input type="number" min="1" step="0.01" required disabled={Number(invoice.balance?.balance_paise ?? invoice.total_paise) <= 0} value={paymentRupees} onChange={(event) => { setPaymentRupees(event.target.value); setPaymentAlert(''); }} className={inputClass} /></Field>
+                    <div className="flex items-end"><Button type="submit" disabled={saving || Number(invoice.balance?.balance_paise ?? invoice.total_paise) <= 0}>Record</Button></div>
                   </form>
+                  {(paymentAlert || (rupeesToPaise(paymentRupees) > Number(invoice.balance?.balance_paise ?? invoice.total_paise))) && (
+                    <div role="alert" className="mt-3 rounded-xl border border-[#F3C5CE] bg-[#FDE8EC] px-3 py-2.5 text-sm font-semibold text-[#A30C2A]">
+                      {paymentAlert || 'PAYING AMOUNT IS GREATER THAN BALANCE'}
+                    </div>
+                  )}
                 </Card>
 
                 <Card>
