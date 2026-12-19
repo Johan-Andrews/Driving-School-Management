@@ -52,15 +52,26 @@ export function AppLayout() {
     onError: (err) => setProfileError(err.message),
   });
 
-  const visibleNav = allNavItems.filter((item) => {
-    if (user?.role === 'owner') {
-      if (item.path === '/' || item.label?.toLowerCase().includes('book lesson')) {
+  const visibleNav = allNavItems
+    .filter((item) => {
+      if ((user?.role === 'owner' || user?.role === 'office_staff') && item.path === '/') {
         return false;
       }
-    }
-    if (!item.roles || item.roles.length === 0) return true;
-    return user && item.roles.includes(user.role);
-  });
+      if (user?.role === 'owner' && item.label?.toLowerCase().includes('book lesson')) {
+        return false;
+      }
+      if (!item.roles || item.roles.length === 0) return true;
+      return user && item.roles.includes(user.role);
+    })
+    .sort((a, b) => {
+      const rank = (item) => {
+        if (user?.role === 'office_staff' && item.path === '/instructors') return -10;
+        if (item.path === '/users') return -10;
+        if (item.path === '/audit') return 10;
+        return 0;
+      };
+      return rank(a) - rank(b);
+    });
 
   async function handleLogout() {
     await logout();

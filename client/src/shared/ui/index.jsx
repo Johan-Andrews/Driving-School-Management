@@ -1,5 +1,6 @@
 import { AlertCircle, Loader2, X } from 'lucide-react';
 export { DataTable } from './DataTable.jsx';
+export { PieChart } from './PieChart.jsx';
 
 export function EDriveLogo({ size = 'md', className = '' }) {
   const sizes = {

@@ -25,6 +25,7 @@ import {
   ErrorBanner,
   LoadingSpinner,
   PageHeader,
+  PieChart,
 } from '../../shared/ui/index.jsx';
 import { formatDateIST, formatRupees, formatShortDate } from '../../shared/utils/format.js';
 
@@ -395,35 +396,177 @@ function OfficeDashboard({ user, data }) {
 }
 
 function InstructorDashboard({ user, data }) {
-  const { instructor, counts, todayLessons = [], upcomingLessons = [], shifts = [], recentLearners = [] } = data;
+  const {
+    instructor,
+    counts,
+    todayLessons = [],
+    upcomingLessons = [],
+    shifts = [],
+    recentLearners = [],
+    lessonBreakdown = [],
+    vehicleBreakdown = [],
+    skillAverages = [],
+  } = data;
+
+  const LESSON_COLORS = {
+    completed: '#1D6F42',
+    scheduled: '#C81035',
+    confirmed: '#F4A27E',
+    cancelled: '#888888',
+    cancelled_late: '#9A3412',
+    no_show: '#171717',
+  };
+
+  const lessonPieData = lessonBreakdown.map((b) => ({
+    label: b.status.replace('_', ' '),
+    value: b.count,
+    color: LESSON_COLORS[b.status] || '#C81035',
+  }));
+
+  const vehiclePieData = vehicleBreakdown.map((v, i) => ({
+    label: v.category,
+    value: v.count,
+    color: i === 0 ? '#C81035' : i === 1 ? '#F4A27E' : '#171717',
+  }));
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title={`Welcome, ${user.fullName}`}
-        subtitle={
-          instructor
-            ? `${instructor.employee_code || 'Instructor'} • Certified: ${instructor.vehicle_types || '—'} • Licence exp: ${formatShortDate(instructor.licence_expires_on)}`
-            : 'Instructor schedule, assigned learners, and lesson overview.'
-        }
-      />
-
-      {!instructor && (
-        <div className="rounded-2xl bg-[#FCE6DC] px-4 py-3 text-sm text-[#171717]">
-          Your instructor profile has not been linked yet. Please ask the owner or office staff to complete your profile.
+      {/* Distinct Instructor Hero Strip */}
+      <div className="rounded-3xl bg-gradient-to-r from-[#C81035] to-[#A30C2A] p-6 text-white edrive-card-shadow-md sm:p-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="inline-flex items-center rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide">
+              {instructor?.employee_code || 'Instructor Console'} • Certified:{' '}
+              {instructor?.vehicle_types || 'Pending'}
+            </span>
+            <h1 className="mt-2.5 text-2xl font-extrabold tracking-tight sm:text-3xl">
+              Welcome, {user.fullName}
+            </h1>
+            <p className="mt-1 text-sm text-[#FCE6DC]">
+              {instructor
+                ? `DL Expiry: ${formatShortDate(instructor.licence_expires_on)} • ${counts.month_hours} hrs taught this month`
+                : 'Your instructor profile is pending setup by office staff.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/scheduling/board"
+              className="rounded-full bg-white px-4 py-2 text-xs font-bold text-[#C81035] shadow-sm transition hover:bg-[#FCE6DC]"
+            >
+              Open Daily Board
+            </Link>
+            <Link
+              to="/progress"
+              className="rounded-full bg-white/15 px-4 py-2 text-xs font-bold text-white transition hover:bg-white/25"
+            >
+              Log Lesson Notes
+            </Link>
+          </div>
         </div>
-      )}
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Today's Lessons" value={counts.today_lessons} icon={Calendar} accent="crimson" />
-        <StatCard label="Upcoming Lessons" value={counts.upcoming_lessons} icon={Car} accent="peach" />
-        <StatCard label="Lessons (This Month)" value={counts.month_lessons} icon={ClipboardCheck} accent="emerald" />
-        <StatCard label="Hours Taught (Month)" value={`${counts.month_hours} hrs`} icon={Clock} accent="neutral" />
       </div>
 
+      {/* KPI Strip */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <StatCard
+          label="Today's Lessons"
+          value={counts.today_lessons}
+          hint="IST schedule"
+          icon={Calendar}
+          accent="crimson"
+          to="/scheduling/board"
+        />
+        <StatCard
+          label="Upcoming Lessons"
+          value={counts.upcoming_lessons}
+          hint="Scheduled ahead"
+          icon={Car}
+          accent="peach"
+          to="/scheduling/board"
+        />
+        <StatCard
+          label="Hours Taught (Month)"
+          value={`${counts.month_hours} hrs`}
+          hint={`${counts.month_lessons} completed lessons`}
+          icon={Clock}
+          accent="emerald"
+        />
+        <StatCard
+          label="Learners & Alerts"
+          value={counts.active_learners || 0}
+          hint={`${counts.licence_alerts || 0} licence alerts`}
+          icon={Users}
+          accent="neutral"
+          to="/learners"
+        />
+      </div>
+
+      {/* Visual Pie Charts + Skill Ratings */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#171717]">Lessons by Status</h2>
+            <Badge color="crimson">Pie Chart</Badge>
+          </div>
+          <PieChart data={lessonPieData} centerLabel="Lessons" emptyText="No lessons recorded yet" />
+        </Card>
+
+        <Card>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#171717]">Sessions by Vehicle</h2>
+            <Badge color="peach">Pie Chart</Badge>
+          </div>
+          <PieChart data={vehiclePieData} centerLabel="Sessions" emptyText="No vehicle sessions yet" />
+        </Card>
+
+        <Card>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#171717]">Top Skill Ratings</h2>
+            <Link to="/progress" className="text-xs font-semibold text-[#C81035] hover:underline">
+              Rate skills
+            </Link>
+          </div>
+          {skillAverages.length === 0 ? (
+            <div className="flex h-44 items-center justify-center rounded-2xl bg-[#FFFDFC] text-xs text-[#888888] ring-1 ring-[#F2E9E5]">
+              No skill ratings logged yet
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {skillAverages.map((sk) => (
+                <div key={sk.skill_name}>
+                  <div className="mb-1 flex items-center justify-between text-xs">
+                    <span className="font-semibold text-[#171717]">{sk.skill_name}</span>
+                    <span className="font-bold text-[#C81035]">{sk.avg_rating} / 5</span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[#FCE6DC]">
+                    <div
+                      className="h-full rounded-full bg-[#C81035]"
+                      style={{ width: `${Math.min(100, (Number(sk.avg_rating) / 5) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Executable Instructor Workspace Links (per AGENTS.md) */}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <QuickLink to="/scheduling/board" icon={Calendar} label="Daily Board" description="7 AM rush & sick cover" />
+        <QuickLink to="/progress" icon={ClipboardCheck} label="Skill Progress" description="Post-lesson ratings & notes" />
+        <QuickLink to="/learners" icon={Users} label="Learners" description="360° profiles & private notes" />
+        <QuickLink to="/licence" icon={IdCard} label="Licence & RTO" description="Pipeline & expiry alerts" />
+      </div>
+
+      {/* Today's Schedule & Upcoming */}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-4 text-base font-bold text-[#171717]">Today&apos;s Schedule</h2>
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-base font-bold text-[#171717]">Today&apos;s Schedule</h2>
+            <Link to="/scheduling/board" className="text-xs font-semibold text-[#C81035] hover:underline">
+              Full board
+            </Link>
+          </div>
           {todayLessons.length === 0 ? (
             <p className="text-sm text-[#666666]">No lessons scheduled for today.</p>
           ) : (
@@ -474,6 +617,7 @@ function InstructorDashboard({ user, data }) {
         </Card>
       </div>
 
+      {/* Weekly Shifts & Recent Learners */}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
           <h2 className="mb-4 text-base font-bold text-[#171717]">Weekly Shifts (IST)</h2>
@@ -495,10 +639,15 @@ function InstructorDashboard({ user, data }) {
 
         <Card>
           <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#171717]">Recent Learners</h2>
-            <Link to="/learners" className="text-xs font-semibold text-[#C81035] hover:underline">
-              Directory
-            </Link>
+            <h2 className="text-base font-bold text-[#171717]">My Learners</h2>
+            <div className="flex gap-3 text-xs font-semibold">
+              <Link to="/progress/handover" className="text-[#666666] hover:text-[#171717]">
+                Handover
+              </Link>
+              <Link to="/learners" className="text-[#C81035] hover:underline">
+                All learners
+              </Link>
+            </div>
           </div>
           {recentLearners.length === 0 ? (
             <p className="text-sm text-[#666666]">No assigned learners yet.</p>
@@ -506,10 +655,15 @@ function InstructorDashboard({ user, data }) {
             <ul className="space-y-2 text-sm">
               {recentLearners.map((le) => (
                 <li key={le.id} className="flex items-center justify-between rounded-xl bg-[#FFFDFC] px-3.5 py-2.5 ring-1 ring-[#F2E9E5]">
-                  <Link to={`/learners/${le.id}`} className="font-semibold text-[#C81035] hover:underline">
-                    {le.full_name}
-                  </Link>
-                  <span className="text-xs text-[#666666]">{le.phone || le.learner_code}</span>
+                  <div>
+                    <Link to={`/learners/${le.id}`} className="font-semibold text-[#C81035] hover:underline">
+                      {le.full_name}
+                    </Link>
+                    <div className="text-xs text-[#666666]">
+                      {le.learner_code} {le.area ? `• ${le.area}` : ''}
+                    </div>
+                  </div>
+                  <span className="text-xs text-[#666666]">{le.phone || '—'}</span>
                 </li>
               ))}
             </ul>
