@@ -8,6 +8,7 @@ import {
   createPaymentScheduleSchema,
   createRefundSchema,
   createInvoiceFeeSchema,
+  createSelfPaymentSchema,
 } from './schema.js';
 import * as service from './service.js';
 
@@ -19,6 +20,10 @@ router.get('/invoices', requireAuth, requireRole('owner', 'office_staff'), (_req
 
 router.post('/invoices/enrollment/:enrollmentId', requireAuth, requireRole('owner', 'office_staff'), (req, res) => {
   return created(res, service.createInvoiceForEnrollment(Number(req.params.enrollmentId), req.user.id));
+});
+
+router.post('/invoices/:invoiceId/pay-now', requireAuth, requireRole('learner', 'guardian'), validate(createSelfPaymentSchema), (req, res) => {
+  return created(res, service.recordSelfPayment(Number(req.params.invoiceId), req.body, req.user));
 });
 
 router.post('/invoices/:invoiceId/payments', requireAuth, requireRole('owner', 'office_staff'), validate(createPaymentSchema), (req, res) => {

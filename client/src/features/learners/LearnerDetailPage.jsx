@@ -10,6 +10,7 @@ import {
   verifyLearnerDoc,
 } from './api.js';
 import { useAuth } from '../../app/auth/AuthContext.jsx';
+import { recordPayment } from '../billing/api.js';
 import {
   Badge,
   Button,
@@ -79,6 +80,16 @@ export function LearnerDetailPage() {
       setGError('');
     },
     onError: (err) => setGError(err.message),
+  });
+
+  const payMut = useMutation({
+    mutationFn: (invoice) => recordPayment(invoice.id, {
+      amountPaise: Number(invoice.balance_paise || 0),
+      method: 'upi',
+      referenceNo: 'UPI-STUDENT-PAY',
+      notes: 'Recorded from learner detail',
+    }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['learner-history', id] }),
   });
 
   const unlinkMut = useMutation({
@@ -320,9 +331,16 @@ export function LearnerDetailPage() {
                     <div className="font-medium text-[#171717]">{inv.invoice_no}</div>
                     <div className="text-xs text-[#666666]">Issued {formatShortDate(inv.issued_on)}</div>
                   </div>
-                  <div className="text-right">
-                    <div className="font-semibold text-[#171717]">{formatRupees(inv.total_paise)}</div>
-                    <div className="text-xs text-[#666666]">Bal: {formatRupees(inv.balance_paise ?? 0)}</div>
+                  <div className="flex items-center gap-2 text-right">
+                    <div>
+                      <div className="font-semibold text-[#171717]">{formatRupees(inv.total_paise)}</div>
+                      <div className="text-xs text-[#666666]">Bal: {formatRupees(inv.balance_paise ?? 0)}</div>
+                    </div>
+                    {canEdit && Number(inv.balance_paise || 0) > 0 && (
+                      <Button size="sm" variant="secondary" disabled={payMut.isPending} onClick={() => payMut.mutate(inv)}>
+                        {payMut.isPending ? 'Paying...' : 'Pay now'}
+                      </Button>
+                    )}
                   </div>
                 </li>
               ))}

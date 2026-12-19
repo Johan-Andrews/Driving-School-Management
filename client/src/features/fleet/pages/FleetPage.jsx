@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CarFront, Gauge, Wrench } from 'lucide-react';
+import { AlertTriangle, CarFront, Gauge, Plus, Trash2, Wrench } from 'lucide-react';
 import {
   createFuelLog,
+  createVehicle,
   createMaintenance,
   getFleetReports,
   listVehicles,
   reportBreakdown,
+  retireVehicle,
 } from '../api.js';
 import {
   Badge,
@@ -15,6 +17,7 @@ import {
   ErrorBanner,
   Field,
   LoadingSpinner,
+  Modal,
   PageHeader,
   inputClass,
 } from '../../../shared/ui/index.jsx';
@@ -31,6 +34,11 @@ export default function FleetPage() {
   const [error, setError] = useState('');
   const [maintenance, setMaintenance] = useState({ kind: 'service', cost: '', description: '', odometerKm: '' });
   const [fuel, setFuel] = useState({ litres: '', cost: '', odometerKm: '' });
+  const [showAdd, setShowAdd] = useState(false);
+  const [vehicleForm, setVehicleForm] = useState({
+    fleetNo: '', registrationNo: '', vehicleType: 'car', make: '', model: '',
+    transmission: 'manual', fuelType: 'petrol', isDualControl: true, odometerKm: '',
+  });
 
   useEffect(() => {
     Promise.all([listVehicles(), getFleetReports()])
@@ -68,6 +76,53 @@ export default function FleetPage() {
       setReports(await getFleetReports());
     } catch (err) {
       setError(err.message);
+    }
+  }
+
+  async function submitVehicle(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const created = await createVehicle({
+        fleetNo: vehicleForm.fleetNo,
+        registrationNo: vehicleForm.registrationNo,
+        vehicleType: vehicleForm.vehicleType,
+        make: vehicleForm.make || undefined,
+        model: vehicleForm.model || undefined,
+        transmission: vehicleForm.transmission,
+        fuelType: vehicleForm.fuelType,
+        isDualControl: vehicleForm.vehicleType === 'car' ? true : vehicleForm.isDualControl,
+        odometerKm: vehicleForm.odometerKm ? Number(vehicleForm.odometerKm) : undefined,
+      });
+      setShowAdd(false);
+      setVehicleForm({ fleetNo: '', registrationNo: '', vehicleType: 'car', make: '', model: '', transmission: 'manual', fuelType: 'petrol', isDualControl: true, odometerKm: '' });
+      const rows = await listVehicles();
+      setVehicles(rows);
+      setSelectedId(created.id);
+      setReports(await getFleetReports());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function removeVehicle() {
+    if (!selectedVehicle) return;
+    if (!window.confirm(`Retire ${selectedVehicle.fleet_no}? Historical records will be preserved.`)) return;
+    setSaving(true);
+    setError('');
+    try {
+      await retireVehicle(selectedVehicle.id);
+      const rows = await listVehicles();
+      setVehicles(rows);
+      setSelectedId(rows.find((vehicle) => vehicle.status !== 'retired')?.id || null);
+      setReports(await getFleetReports());
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -120,6 +175,7 @@ export default function FleetPage() {
       <PageHeader
         title="Fleet operations"
         subtitle="Vehicle readiness, maintenance, fuel spend, papers and breakdown status."
+        actions={<Button onClick={() => setShowAdd(true)}><Plus className="h-4 w-4" /> Add vehicle</Button>}
       />
 
       <ErrorBanner error={error} />
@@ -200,11 +256,18 @@ export default function FleetPage() {
                         {selectedVehicle.make || '—'} {selectedVehicle.model || ''} • {selectedVehicle.registration_no}
                       </p>
                     </div>
-                    {selectedVehicle.status !== 'broken_down' && (
-                      <Button variant="danger" onClick={() => breakDown(selectedVehicle.id)}>
-                        <AlertTriangle className="h-4 w-4" /> Report breakdown
-                      </Button>
-                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {selectedVehicle.status !== 'broken_down' && selectedVehicle.status !== 'retired' && (
+                        <Button variant="danger" onClick={() => breakDown(selectedVehicle.id)}>
+                          <AlertTriangle className="h-4 w-4" /> Report breakdown
+                        </Button>
+                      )}
+                      {selectedVehicle.status !== 'retired' && (
+                        <Button variant="outline" onClick={removeVehicle} disabled={saving}>
+                          <Trash2 className="h-4 w-4" /> Retire
+                        </Button>
+                      )}
+                    </div>
                   </div>
 
                   <div className="mt-5 grid grid-cols-2 gap-3 border-t border-[#F2E9E5] pt-4 sm:grid-cols-4">
@@ -302,6 +365,50 @@ export default function FleetPage() {
           </div>
         </div>
       )}
+
+      <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add vehicle" maxWidth="max-w-2xl">
+        <form onSubmit={submitVehicle} className="grid gap-3 sm:grid-cols-2">
+          <Field label="Fleet number" required>
+            <input required value={vehicleForm.fleetNo} onChange={(event) => setVehicleForm((value) => ({ ...value, fleetNo: event.target.value }))} placeholder="Car 8" className={inputClass} />
+          </Field>
+          <Field label="Registration number" required>
+            <input required value={vehicleForm.registrationNo} onChange={(event) => setVehicleForm((value) => ({ ...value, registrationNo: event.target.value }))} placeholder="MH12AB0008" className={inputClass} />
+          </Field>
+          <Field label="Vehicle type" required>
+            <select value={vehicleForm.vehicleType} onChange={(event) => setVehicleForm((value) => ({ ...value, vehicleType: event.target.value }))} className={inputClass}>
+              <option value="car">Car</option>
+              <option value="scooter">Scooter</option>
+            </select>
+          </Field>
+          <Field label="Fuel type">
+            <select value={vehicleForm.fuelType} onChange={(event) => setVehicleForm((value) => ({ ...value, fuelType: event.target.value }))} className={inputClass}>
+              <option value="petrol">Petrol</option>
+              <option value="diesel">Diesel</option>
+              <option value="cng">CNG</option>
+              <option value="electric">Electric</option>
+            </select>
+          </Field>
+          <Field label="Make">
+            <input value={vehicleForm.make} onChange={(event) => setVehicleForm((value) => ({ ...value, make: event.target.value }))} placeholder="Maruti" className={inputClass} />
+          </Field>
+          <Field label="Model">
+            <input value={vehicleForm.model} onChange={(event) => setVehicleForm((value) => ({ ...value, model: event.target.value }))} placeholder="Swift" className={inputClass} />
+          </Field>
+          <Field label="Transmission">
+            <select value={vehicleForm.transmission} onChange={(event) => setVehicleForm((value) => ({ ...value, transmission: event.target.value }))} className={inputClass}>
+              <option value="manual">Manual</option>
+              <option value="automatic">Automatic</option>
+            </select>
+          </Field>
+          <Field label="Odometer (km)">
+            <input type="number" min="0" value={vehicleForm.odometerKm} onChange={(event) => setVehicleForm((value) => ({ ...value, odometerKm: event.target.value }))} className={inputClass} />
+          </Field>
+          <div className="sm:col-span-2 flex justify-end gap-2 pt-2">
+            <Button type="button" variant="outline" onClick={() => setShowAdd(false)}>Cancel</Button>
+            <Button type="submit" disabled={saving}><Plus className="h-4 w-4" /> Add vehicle</Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -15,6 +15,7 @@ Additional endpoints:
 - `GET /invoices-overdue` - overdue invoice balances
 - `POST /refresher-lessons/:lessonId` - charge a refresher lesson at the enrollment/course snapshot
 
+- `POST /invoices/:invoiceId/pay-now` - learner or guardian pays their own invoice by UPI
 - `POST /invoices/:invoiceId/schedule` - create an instalment
 - `GET /invoices/:invoiceId/schedule` - list instalments
 - `POST /payments/:paymentId/refunds` - partially or fully refund a payment

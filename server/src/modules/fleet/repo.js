@@ -29,6 +29,13 @@ export function createVehicle(input) {
   return getVehicle(result.lastInsertRowid);
 }
 
+export function retireVehicle(id) {
+  const db = getDb();
+  db.prepare("UPDATE vehicles SET status = 'retired', updated_at = datetime('now') WHERE id = ?")
+    .run(id);
+  return getVehicle(id);
+}
+
 export function createBreakdownIncident(vehicleId, input, actorId) {
   const db = getDb();
   const now = new Date().toISOString().replace('T', ' ').slice(0, 19);

@@ -1,5 +1,5 @@
 import { getDb } from '../../config/db.js';
-import { conflict } from '../../shared/errors.js';
+import { conflict, forbidden, notFound } from '../../shared/errors.js';
 
 export function getEnrollment(id) {
   return getDb().prepare(`
@@ -149,6 +149,31 @@ export function createEnrollmentInvoice(enrollmentId, actorId) {
 
     return getInvoice(invoice.lastInsertRowid);
   })();
+}
+
+export function canUserPayInvoice(user, invoiceId) {
+  const db = getDb();
+  const invoice = getInvoice(invoiceId);
+  if (!invoice) throw notFound('Invoice not found');
+
+  if (user.role === 'learner') {
+    const learner = db.prepare('SELECT id FROM learners WHERE user_id = ?').get(user.id);
+    if (!learner || learner.id !== invoice.learner_id) throw forbidden('You cannot pay this invoice');
+    return true;
+  }
+
+  if (user.role === 'guardian') {
+    const linked = db.prepare(`
+      SELECT 1
+      FROM learner_guardians lg
+      JOIN guardians g ON g.id = lg.guardian_id
+      WHERE g.user_id = ? AND lg.learner_id = ?
+    `).get(user.id, invoice.learner_id);
+    if (!linked) throw forbidden('You cannot pay this invoice');
+    return true;
+  }
+
+  throw forbidden('You cannot pay this invoice');
 }
 
 export function recordPayment(invoiceId, input, actorId) {

@@ -3,7 +3,32 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Award, Calendar, CreditCard, ShieldCheck, Star } from 'lucide-react';
 import { apiFetch } from '../../app/api/http.js';
+import { payInvoiceNow } from '../billing/api.js';
 import { formatDateIST, formatRupees, formatShortDate } from '../../shared/utils/format.js';
+
+function PayNowButton({ invoice, onPaid }) {
+  const payment = useMutation({
+    mutationFn: () => payInvoiceNow(invoice.id, {
+      amountPaise: invoice.balance_paise,
+      referenceNo: 'UPI-DEMO',
+      notes: 'Paid from learner portal',
+    }),
+    onSuccess: onPaid,
+  });
+
+  if (!invoice.balance_paise || invoice.balance_paise <= 0) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => payment.mutate()}
+      disabled={payment.isPending}
+      className="rounded-xl bg-[#C81035] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#A30C2A] disabled:opacity-50"
+    >
+      {payment.isPending ? 'Processing...' : 'Pay now'}
+    </button>
+  );
+}
 
 function PendingReviewCard({ review, onSubmitted }) {
   const [rating, setRating] = useState(5);
@@ -262,6 +287,7 @@ export function PortalPage() {
                       <th className="py-2">Paid</th>
                       <th className="py-2">Balance</th>
                       <th className="py-2">Status</th>
+                      <th className="py-2 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -272,6 +298,9 @@ export function PortalPage() {
                         <td className="py-2">{formatRupees(inv.total_paise)}</td>
                         <td className="py-2 text-emerald-700">{formatRupees(inv.paid_paise)}</td>
                         <td className="py-2 font-semibold">{formatRupees(inv.balance_paise)}</td>
+                        <td className="py-2 text-right">
+                          <PayNowButton invoice={inv} onPaid={() => qc.invalidateQueries({ queryKey: ['portal', 'overview'] })} />
+                        </td>
                         <td className="py-2 capitalize">{inv.status.replace('_', ' ')}</td>
                       </tr>
                     ))}
