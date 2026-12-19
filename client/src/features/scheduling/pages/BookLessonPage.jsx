@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Clock, Home, RefreshCw, X } from 'lucide-react';
+import { CalendarCheck2, Check, Clock, Home, RefreshCw, X } from 'lucide-react';
 import { useAuth } from '../../../app/auth/AuthContext.jsx';
 import { formatDateIST } from '../../../shared/utils/format.js';
 import {
@@ -210,57 +210,105 @@ export function BookLessonPage() {
   const slotVehicleType = bookingSlot?.kind === 'simulator' ? 'simulator' : filters.vehicleType;
   const slotVehicleBadge = VEHICLE_BADGE[slotVehicleType] || VEHICLE_BADGE.car;
 
+  const topSectionRef = useRef(null);
+  const [canAlignUnderSidebar, setCanAlignUnderSidebar] = useState(false);
+
+  // Pull the 3-card row directly beneath the sidebar only when the top calendar row clears it
+  useEffect(() => {
+    const checkAlignment = () => {
+      const topEl = topSectionRef.current;
+      const asideEl = document.querySelector('aside');
+      if (!topEl || !asideEl || window.innerWidth < 1024) {
+        setCanAlignUnderSidebar(false);
+        return;
+      }
+      const asideStyle = window.getComputedStyle(asideEl);
+      if (asideStyle.display === 'none' || asideStyle.position === 'fixed') {
+        setCanAlignUnderSidebar(false);
+        return;
+      }
+      const navEl = asideEl.querySelector('nav') || asideEl;
+      const topBottom = topEl.getBoundingClientRect().bottom;
+      const navBottom = navEl.getBoundingClientRect().bottom;
+      setCanAlignUnderSidebar(topBottom >= navBottom - 4);
+    };
+
+    checkAlignment();
+    window.addEventListener('resize', checkAlignment);
+    let ro;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(checkAlignment);
+      if (topSectionRef.current) ro.observe(topSectionRef.current);
+      const navEl = document.querySelector('aside nav');
+      if (navEl) ro.observe(navEl);
+    }
+    return () => {
+      window.removeEventListener('resize', checkAlignment);
+      if (ro) ro.disconnect();
+    };
+  }, [viewMode, banner, calendarLessonsQ.isError]);
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#171717]">Lesson Calendar & Booking</h1>
-        <p className="text-sm text-[#666666]">
-          Pick any day on the monthly or weekly calendar to inspect booked lessons (IST) or reserve a free 15-minute slot
-          (06:00–20:00 IST). Cancelling less than {cancelWindowHours}h before start still counts toward the course.
-        </p>
+    <div className="space-y-4">
+      <div ref={topSectionRef} className="space-y-3">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight text-[#171717] sm:text-2xl">
+            Lesson Calendar & Booking
+          </h1>
+          <p className="text-xs text-[#666666] sm:text-sm">
+            Pick a day on the calendar to view booked lessons (IST) or reserve a 15-minute slot (06:00–20:00 IST).
+            Cancelling under {cancelWindowHours}h before start still counts toward the course.
+          </p>
+        </div>
+
+        {banner && (
+          <div
+            className={`flex items-center justify-between rounded-lg border px-3.5 py-2 text-xs sm:text-sm ${
+              banner.type === 'error'
+                ? 'border-[#F3C5CE] bg-[#FDE8EC] text-[#A30C2A]'
+                : 'border-[#B7E4C7] bg-[#E9F7EF] text-[#1D6F42]'
+            }`}
+          >
+            <span>{banner.text}</span>
+            <button type="button" onClick={() => setBanner(null)} className="font-semibold">
+              ×
+            </button>
+          </div>
+        )}
+
+        {/* Compact Monthly / Weekly Calendar */}
+        <LessonCalendar
+          viewMode={viewMode}
+          onViewModeChange={setViewMode}
+          anchorDate={anchorDate}
+          selectedDate={filters.date}
+          selectedLessonId={selectedLessonId}
+          lessonsByDate={lessonsByDate}
+          isLoading={calendarLessonsQ.isLoading}
+          onPrev={handlePrev}
+          onNext={handleNext}
+          onToday={handleToday}
+          onSelectDate={handleSelectDate}
+          onSelectLesson={handleSelectLesson}
+        />
+
+        {calendarLessonsQ.isError && (
+          <div className="rounded-lg border border-[#F3C5CE] bg-[#FDE8EC] p-2.5 text-xs text-[#A30C2A]">
+            Failed to load calendar bookings: {calendarLessonsQ.error.message}
+          </div>
+        )}
       </div>
 
-      {banner && (
-        <div
-          className={`flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm ${
-            banner.type === 'error'
-              ? 'border-[#F3C5CE] bg-[#FDE8EC] text-[#A30C2A]'
-              : 'border-[#B7E4C7] bg-[#E9F7EF] text-[#1D6F42]'
-          }`}
-        >
-          <span>{banner.text}</span>
-          <button type="button" onClick={() => setBanner(null)} className="font-semibold">
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Interactive Monthly / Weekly Calendar */}
-      <LessonCalendar
-        viewMode={viewMode}
-        onViewModeChange={setViewMode}
-        anchorDate={anchorDate}
-        selectedDate={filters.date}
-        selectedLessonId={selectedLessonId}
-        lessonsByDate={lessonsByDate}
-        isLoading={calendarLessonsQ.isLoading}
-        onPrev={handlePrev}
-        onNext={handleNext}
-        onToday={handleToday}
-        onSelectDate={handleSelectDate}
-        onSelectLesson={handleSelectLesson}
-      />
-
-      {calendarLessonsQ.isError && (
-        <div className="rounded-lg border border-[#F3C5CE] bg-[#FDE8EC] p-3 text-sm text-[#A30C2A]">
-          Failed to load calendar bookings: {calendarLessonsQ.error.message}
-        </div>
-      )}
-
-      {/* Selected Day Details + Free Slot Booking */}
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* Left: Booked Lessons & Full Details for Selected Day */}
-        <div className="lg:col-span-5">
+      {/* Horizontal 3-Column Row: Booked Slot | Available Slots | Confirm Booking */}
+      <div
+        className={`grid items-stretch gap-4 transition-none lg:gap-5 xl:gap-6 ${
+          canAlignUnderSidebar
+            ? 'lg:-ml-[264px] lg:w-[calc(100%+264px)] lg:grid-cols-[240px_minmax(0,1fr)_310px]'
+            : 'lg:grid-cols-[minmax(200px,240px)_minmax(0,1fr)_minmax(240px,295px)]'
+        }`}
+      >
+        {/* Column 1: Booked Slot (directly below sidebar when aligned) */}
+        <div className="min-w-0">
           <LessonDetailPanel
             selectedDate={filters.date}
             dayLessons={dayLessons}
@@ -268,167 +316,168 @@ export function BookLessonPage() {
             onSelectLesson={handleSelectLesson}
             onCancelLesson={(id) => cancelMut.mutate(id)}
             isCancelling={cancelMut.isPending}
+            compact
           />
         </div>
 
-        {/* Right: Slot Search Filters, Free Slots Grid, and Confirm Booking Sheet */}
-        <div className="space-y-4 lg:col-span-7">
-          <div className="rounded-2xl bg-white p-4 edrive-card-shadow shadow-sm space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#171717]">
-                Available Slots — {formatIstDayHeading(filters.date)}
-              </h3>
-              <button
-                type="button"
-                onClick={() => slotsQ.refetch()}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#C81035] hover:text-[#A30C2A]"
-              >
-                <RefreshCw className="h-3.5 w-3.5" /> Refresh slots
-              </button>
+        {/* Column 2: Available Slots Filters + Grid */}
+        <div className="min-w-0 rounded-2xl bg-white p-4 edrive-card-shadow space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F2E9E5] pb-2.5">
+            <div>
+              <h3 className="text-sm font-extrabold text-[#171717]">Available Slots</h3>
+              <p className="text-[11px] text-[#666666]">
+                {formatIstDayHeading(filters.date)}
+                {slotsQ.data ? ` · ${slots.length} free (${slotsQ.data.durationMinutes}m)` : ''}
+              </p>
             </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              <label className="block text-xs font-medium text-[#666666]">
-                Lesson Kind
-                <select
-                  value={filters.kind}
-                  onChange={(e) => {
-                    setBookingSlot(null);
-                    setFilters((f) => ({ ...f, kind: e.target.value }));
-                  }}
-                  className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
-                >
-                  <option value="driving">Driving (course)</option>
-                  <option value="trial">Trial (no enrollment)</option>
-                  <option value="refresher">Refresher (60 min)</option>
-                  <option value="simulator">Simulator (45 min)</option>
-                </select>
-              </label>
-
-              <label className="block text-xs font-medium text-[#666666]">
-                Vehicle Type
-                <select
-                  disabled={filters.kind === 'simulator'}
-                  value={filters.vehicleType}
-                  onChange={(e) => {
-                    setBookingSlot(null);
-                    setFilters((f) => ({ ...f, vehicleType: e.target.value }));
-                  }}
-                  className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717] disabled:bg-[#F3EFED]"
-                >
-                  <option value="car">Car (45 min)</option>
-                  <option value="scooter">Scooter (30 min)</option>
-                </select>
-              </label>
-
-              <div className="flex flex-col justify-end gap-1.5 text-xs font-medium">
-                <label className="inline-flex items-center gap-2 text-[#555555]">
-                  <input
-                    type="checkbox"
-                    checked={filters.prefersFemale}
-                    onChange={(e) => setFilters((f) => ({ ...f, prefersFemale: e.target.checked }))}
-                    className="rounded border-[#E6DCD7] text-[#C81035]"
-                  />
-                  Prefer woman instructor
-                </label>
-                <label className="inline-flex items-center gap-2 text-[#555555]">
-                  <input
-                    type="checkbox"
-                    checked={filters.pickupRequired}
-                    onChange={(e) => setFilters((f) => ({ ...f, pickupRequired: e.target.checked }))}
-                    className="rounded border-[#E6DCD7] text-[#C81035]"
-                  />
-                  <Home className="h-3.5 w-3.5 text-[#888888]" /> Home pick-up
-                </label>
-              </div>
-            </div>
-
-            <div className="border-t border-[#F5ECE8] pt-2 text-xs text-[#666666]">
-              {slotsQ.data
-                ? `${slots.length} free slot(s) · ${slotsQ.data.durationMinutes} min each`
-                : 'Searching free slots…'}
-            </div>
-
-            {/* Free Slots Grid */}
-            {slotsQ.isLoading ? (
-              <div className="py-4 text-sm text-[#666666]">Finding free slots…</div>
-            ) : slotsQ.isError ? (
-              <div className="rounded-lg bg-[#FDE8EC] p-3 text-sm text-[#A30C2A]">{slotsQ.error.message}</div>
-            ) : slots.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E6DCD7] bg-[#FFFDFC] p-6 text-center text-sm text-[#666666]">
-                No free slots found for {filters.date}. Try selecting another date on the calendar or changing filters.
-                {filters.kind === 'simulator' && ' (Staff can add simulator stations under Classes & Sims.)'}
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
-                {slots.map((slot) => (
-                  <button
-                    key={slot.startAt}
-                    type="button"
-                    onClick={() => openSlot(slot)}
-                    className={`rounded-xl border p-2.5 text-left transition active:scale-[0.98] ${
-                      bookingSlot?.startAt === slot.startAt
-                        ? 'border-[#C81035] bg-[#C81035] text-white shadow-sm'
-                        : 'border-[#F2E9E5] bg-white text-[#171717] hover:border-[#C81035] hover:bg-[#FCE6DC]/40'
-                    }`}
-                  >
-                    <div className="flex items-center gap-1 text-xs font-semibold">
-                      <Clock className="h-3.5 w-3.5 shrink-0 opacity-75" />
-                      {slot.startTimeIST}–{slot.endTimeIST}
-                    </div>
-                    <div
-                      className={`mt-1 text-[11px] ${
-                        bookingSlot?.startAt === slot.startAt ? 'text-[#FCE6DC]' : 'text-[#666666]'
-                      }`}
-                    >
-                      {slot.kind === 'simulator'
-                        ? `${slot.availableSimulators.length} sim free`
-                        : `${slot.availableInstructors.length} inst · ${slot.availableVehicles.length} ${slot.vehicleType}`}
-                    </div>
-                    {slot.matchesFemalePreference && filters.prefersFemale && (
-                      <div
-                        className={`mt-0.5 text-[10px] font-medium ${
-                          bookingSlot?.startAt === slot.startAt ? 'text-white' : 'text-[#C81035]'
-                        }`}
-                      >
-                        Woman inst free
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => slotsQ.refetch()}
+              className="inline-flex items-center gap-1 rounded-full bg-[#FCE6DC]/70 px-2.5 py-1 text-[11px] font-semibold text-[#C81035] hover:bg-[#FCE6DC]"
+            >
+              <RefreshCw className="h-3 w-3" /> Refresh
+            </button>
           </div>
 
-          {/* Confirm Booking Sheet (with live Course Countdown & Pickup Info) */}
-          {bookingSlot && (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <label className="block text-[11px] font-medium text-[#666666]">
+              Lesson Kind
+              <select
+                value={filters.kind}
+                onChange={(e) => {
+                  setBookingSlot(null);
+                  setFilters((f) => ({ ...f, kind: e.target.value }));
+                }}
+                className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717]"
+              >
+                <option value="driving">Driving (course)</option>
+                <option value="trial">Trial (no enrollment)</option>
+                <option value="refresher">Refresher (60 min)</option>
+                <option value="simulator">Simulator (45 min)</option>
+              </select>
+            </label>
+
+            <label className="block text-[11px] font-medium text-[#666666]">
+              Vehicle Type
+              <select
+                disabled={filters.kind === 'simulator'}
+                value={filters.vehicleType}
+                onChange={(e) => {
+                  setBookingSlot(null);
+                  setFilters((f) => ({ ...f, vehicleType: e.target.value }));
+                }}
+                className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717] disabled:bg-[#F3EFED]"
+              >
+                <option value="car">Car (45 min)</option>
+                <option value="scooter">Scooter (30 min)</option>
+              </select>
+            </label>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[#F5ECE8] pb-2.5 text-[11px] font-medium">
+            <label className="inline-flex items-center gap-1.5 text-[#555555]">
+              <input
+                type="checkbox"
+                checked={filters.prefersFemale}
+                onChange={(e) => setFilters((f) => ({ ...f, prefersFemale: e.target.checked }))}
+                className="rounded border-[#E6DCD7] text-[#C81035]"
+              />
+              Prefer woman instructor
+            </label>
+            <label className="inline-flex items-center gap-1.5 text-[#555555]">
+              <input
+                type="checkbox"
+                checked={filters.pickupRequired}
+                onChange={(e) => setFilters((f) => ({ ...f, pickupRequired: e.target.checked }))}
+                className="rounded border-[#E6DCD7] text-[#C81035]"
+              />
+              <Home className="h-3 w-3 text-[#888888]" /> Home pick-up
+            </label>
+          </div>
+
+          {/* Free Slots Grid */}
+          {slotsQ.isLoading ? (
+            <div className="py-4 text-xs text-[#666666]">Finding free slots…</div>
+          ) : slotsQ.isError ? (
+            <div className="rounded-lg bg-[#FDE8EC] p-3 text-xs text-[#A30C2A]">{slotsQ.error.message}</div>
+          ) : slots.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-[#E6DCD7] bg-[#FFFDFC] p-5 text-center text-xs text-[#666666]">
+              No free slots found for {filters.date}. Try selecting another date on the calendar or changing filters.
+              {filters.kind === 'simulator' && ' (Staff can add simulator stations under Classes & Sims.)'}
+            </div>
+          ) : (
+            <div className="grid max-h-[340px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
+              {slots.map((slot) => (
+                <button
+                  key={slot.startAt}
+                  type="button"
+                  onClick={() => openSlot(slot)}
+                  className={`rounded-xl border p-2 text-left transition active:scale-[0.98] ${
+                    bookingSlot?.startAt === slot.startAt
+                      ? 'border-[#C81035] bg-[#C81035] text-white shadow-sm'
+                      : 'border-[#F2E9E5] bg-white text-[#171717] hover:border-[#C81035] hover:bg-[#FCE6DC]/40'
+                  }`}
+                >
+                  <div className="flex items-center gap-1 text-[11px] font-bold">
+                    <Clock className="h-3 w-3 shrink-0 opacity-75" />
+                    {slot.startTimeIST}–{slot.endTimeIST}
+                  </div>
+                  <div
+                    className={`mt-0.5 text-[10px] ${
+                      bookingSlot?.startAt === slot.startAt ? 'text-[#FCE6DC]' : 'text-[#666666]'
+                    }`}
+                  >
+                    {slot.kind === 'simulator'
+                      ? `${slot.availableSimulators.length} sim free`
+                      : `${slot.availableInstructors.length} inst · ${slot.availableVehicles.length} ${slot.vehicleType}`}
+                  </div>
+                  {slot.matchesFemalePreference && filters.prefersFemale && (
+                    <div
+                      className={`mt-0.5 text-[9px] font-semibold ${
+                        bookingSlot?.startAt === slot.startAt ? 'text-white' : 'text-[#C81035]'
+                      }`}
+                    >
+                      Woman inst free
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Column 3: Confirm Booking Card (horizontal alongside Booked Slot & Available Slots) */}
+        <div className="min-w-0">
+          {bookingSlot ? (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
                 bookMut.mutate();
               }}
-              className="rounded-2xl border-2 border-[#C81035] bg-white p-5 edrive-card-shadow-md space-y-4"
+              className="h-full rounded-2xl border-2 border-[#C81035] bg-white p-4 edrive-card-shadow-md space-y-3"
             >
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2 className="text-base font-bold text-[#171717]">
-                      Confirm {bookingSlot.kind} — {bookingSlot.startTimeIST}–{bookingSlot.endTimeIST} IST
-                    </h2>
-                    <span className={`rounded border px-1.5 py-0.5 text-[10px] font-bold ${slotVehicleBadge.classes}`}>
+              <div className="flex items-start justify-between gap-2 border-b border-[#F2E9E5] pb-2.5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h2 className="text-sm font-extrabold text-[#171717]">Confirm Slot</h2>
+                    <span className={`rounded border px-1.5 py-0.5 text-[9px] font-bold ${slotVehicleBadge.classes}`}>
                       {slotVehicleBadge.label}
                     </span>
                   </div>
-                  <p className="text-xs text-[#666666]">
-                    {formatIstDayHeading(filters.date)} · {bookingSlot.durationMinutes} min · Double-booking protected
+                  <p className="mt-0.5 text-[11px] font-semibold text-[#C81035]">
+                    {bookingSlot.startTimeIST}–{bookingSlot.endTimeIST} IST · {bookingSlot.durationMinutes}m
+                  </p>
+                  <p className="text-[10px] capitalize text-[#666666]">
+                    {bookingSlot.kind} · {formatIstDayHeading(filters.date)}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setBookingSlot(null)}
                   className="text-[#888888] hover:text-[#555555]"
+                  aria-label="Close confirm booking"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-4 w-4" />
                 </button>
               </div>
 
@@ -443,9 +492,9 @@ export function BookLessonPage() {
                 />
               )}
 
-              <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-2.5">
                 {isStaff && (
-                  <label className="block text-xs font-medium text-[#666666] sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#666666]">
                     Learner
                     <select
                       required
@@ -455,7 +504,7 @@ export function BookLessonPage() {
                         const found = learners.find((l) => String(l.id) === e.target.value);
                         if (found) setPickupAddress(found.pickup_address || found.address_line || '');
                       }}
-                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717]"
                     >
                       <option value="">Select learner…</option>
                       {learners.map((l) => (
@@ -468,13 +517,13 @@ export function BookLessonPage() {
                 )}
 
                 {bookingSlot.kind === 'simulator' ? (
-                  <label className="block text-xs font-medium text-[#666666] sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#666666]">
                     Simulator Station
                     <select
                       required
                       value={pickSimulatorId}
                       onChange={(e) => setPickSimulatorId(e.target.value)}
-                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717]"
                     >
                       {bookingSlot.availableSimulators.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -485,13 +534,13 @@ export function BookLessonPage() {
                   </label>
                 ) : (
                   <>
-                    <label className="block text-xs font-medium text-[#666666]">
+                    <label className="block text-[11px] font-medium text-[#666666]">
                       Instructor
                       <select
                         required
                         value={pickInstructorId}
                         onChange={(e) => setPickInstructorId(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                        className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717]"
                       >
                         {bookingSlot.availableInstructors.map((i) => (
                           <option key={i.id} value={i.id}>
@@ -500,13 +549,13 @@ export function BookLessonPage() {
                         ))}
                       </select>
                     </label>
-                    <label className="block text-xs font-medium text-[#666666]">
+                    <label className="block text-[11px] font-medium text-[#666666]">
                       Vehicle / Fleet No.
                       <select
                         required
                         value={pickVehicleId}
                         onChange={(e) => setPickVehicleId(e.target.value)}
-                        className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                        className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717]"
                       >
                         {bookingSlot.availableVehicles.map((v) => (
                           <option key={v.id} value={v.id}>
@@ -519,35 +568,45 @@ export function BookLessonPage() {
                 )}
 
                 {filters.pickupRequired && (
-                  <label className="block text-xs font-medium text-[#666666] sm:col-span-2">
+                  <label className="block text-[11px] font-medium text-[#666666]">
                     Pick-up Address
                     <input
                       value={pickupAddress}
                       onChange={(e) => setPickupAddress(e.target.value)}
                       placeholder="Enter Pune pick-up address"
-                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm text-[#171717]"
+                      className="mt-1 w-full rounded-lg border border-[#E6DCD7] px-2.5 py-1.5 text-xs text-[#171717]"
                     />
                   </label>
                 )}
               </div>
 
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setBookingSlot(null)}
-                  className="rounded-lg border border-[#E6DCD7] px-4 py-2 text-sm font-medium text-[#555555] hover:bg-[#FFFDFC]"
-                >
-                  Cancel
-                </button>
+              <div className="flex flex-col gap-2 pt-1">
                 <button
                   type="submit"
                   disabled={bookMut.isPending}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#C81035] px-5 py-2 text-sm font-semibold text-white hover:bg-[#A30C2A] disabled:opacity-60"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#C81035] px-4 py-2 text-xs font-semibold text-white hover:bg-[#A30C2A] disabled:opacity-60"
                 >
                   <Check className="h-4 w-4" /> Confirm Booking
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingSlot(null)}
+                  className="w-full rounded-lg border border-[#E6DCD7] px-4 py-1.5 text-xs font-medium text-[#555555] hover:bg-[#FFFDFC]"
+                >
+                  Cancel
+                </button>
               </div>
             </form>
+          ) : (
+            <div className="flex h-full min-h-[180px] flex-col items-center justify-center rounded-2xl border border-dashed border-[#E6DCD7] bg-white p-5 text-center edrive-card-shadow">
+              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#FCE6DC] text-[#C81035]">
+                <CalendarCheck2 className="h-5 w-5" />
+              </span>
+              <h3 className="mt-2.5 text-sm font-extrabold text-[#171717]">Confirm Slot</h3>
+              <p className="mt-1 text-xs text-[#666666]">
+                Select any free time slot from Available Slots to pick your instructor, vehicle, and confirm booking.
+              </p>
+            </div>
           )}
         </div>
       </div>
