@@ -18,6 +18,8 @@ export const uploadLearnerDoc = (id, payload) =>
   apiFetch(`/learners/${id}/documents`, { method: 'POST', body: payload });
 export const verifyLearnerDoc = (learnerId, docId) =>
   apiFetch(`/learners/${learnerId}/documents/${docId}/verify`, { method: 'PATCH' });
+export const deleteLearnerDoc = (learnerId, docId) =>
+  apiFetch(`/learners/${learnerId}/documents/${docId}`, { method: 'DELETE' });
 export const linkLearnerGuardian = (id, payload) =>
   apiFetch(`/learners/${id}/guardians`, { method: 'POST', body: payload });
 export const unlinkLearnerGuardian = (learnerId, guardianId) =>

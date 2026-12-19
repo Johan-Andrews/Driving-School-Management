@@ -8,6 +8,7 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   ErrorBanner,
   Field,
@@ -93,6 +94,83 @@ export function EnrollmentsPage() {
 
   const rows = data?.data || [];
 
+  const columns = [
+    {
+      key: 'learner_name',
+      label: 'Learner',
+      sortValue: (en) => `${en.learner_name} ${en.learner_code}`,
+      render: (en) => (
+        <div>
+          <Link to={`/learners/${en.learner_id}`} className="font-medium text-[#C81035] hover:underline">
+            {en.learner_name}
+          </Link>
+          <div className="text-xs text-[#666666]">{en.learner_code}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'course_name',
+      label: 'Course',
+      render: (en) => (
+        <div>
+          <div className="font-medium text-[#171717]">{en.course_name}</div>
+          <div className="text-xs text-[#666666]">Enrolled {formatShortDate(en.enrolled_on)}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'fee_agreed_paise',
+      label: 'Agreed Fee',
+      sortValue: (en) => Number(en.fee_agreed_paise || 0),
+      cellClassName: 'font-medium text-[#171717]',
+      render: (en) => (
+        <div>
+          {formatRupees(en.fee_agreed_paise)}
+          {en.discount_paise > 0 && (
+            <div className="text-xs font-normal text-[#1D6F42]">-{formatRupees(en.discount_paise)} disc.</div>
+          )}
+        </div>
+      ),
+    },
+    {
+      key: 'lessons_used',
+      label: 'Countdown',
+      sortValue: (en) => Number(en.lessons_used || 0),
+      cellClassName: 'text-[#171717]',
+      render: (en) =>
+        en.lessons_included != null
+          ? `${en.lessons_used || 0} / ${en.lessons_included} (${en.lessons_remaining ?? en.lessons_included} left)`
+          : 'Per lesson',
+    },
+    {
+      key: 'signed_at',
+      label: 'Signed',
+      cellClassName: 'text-xs',
+      render: (en) =>
+        en.signed_at ? (
+          <a
+            href={`/api/v1/enrollments/${en.id}/signature`}
+            target="_blank"
+            rel="noreferrer"
+            className="text-[#C81035] hover:underline"
+          >
+            Signed {formatDateIST(en.signed_at)}
+          </a>
+        ) : (
+          <span className="text-[#888888]">Pending</span>
+        ),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (en) => (
+        <Badge color={en.status === 'active' ? 'emerald' : 'slate'} className="capitalize">
+          {en.status}
+        </Badge>
+      ),
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -128,68 +206,12 @@ export function EnrollmentsPage() {
       ) : rows.length === 0 ? (
         <EmptyState title="No enrollments yet" description="Enroll a learner in a course to start tracking progress." />
       ) : (
-        <Card className="overflow-x-auto p-0 sm:p-0">
-          <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
-              <tr>
-                <th className="px-4 py-3">Learner</th>
-                <th className="px-4 py-3">Course</th>
-                <th className="px-4 py-3">Agreed Fee</th>
-                <th className="px-4 py-3">Countdown</th>
-                <th className="px-4 py-3">Signed</th>
-                <th className="px-4 py-3">Status</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F5ECE8]">
-              {rows.map((en) => (
-                <tr key={en.id} className="hover:bg-[#FFFDFC]">
-                  <td className="px-4 py-3">
-                    <Link to={`/learners/${en.learner_id}`} className="font-medium text-[#C81035] hover:underline">
-                      {en.learner_name}
-                    </Link>
-                    <div className="text-xs text-[#666666]">{en.learner_code}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-[#171717]">{en.course_name}</div>
-                    <div className="text-xs text-[#666666]">Enrolled {formatShortDate(en.enrolled_on)}</div>
-                  </td>
-                  <td className="px-4 py-3 font-medium text-[#171717]">
-                    {formatRupees(en.fee_agreed_paise)}
-                    {en.discount_paise > 0 && (
-                      <div className="text-xs font-normal text-[#1D6F42]">
-                        -{formatRupees(en.discount_paise)} disc.
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-[#171717]">
-                    {en.lessons_included != null
-                      ? `${en.lessons_used || 0} / ${en.lessons_included} (${en.lessons_remaining ?? en.lessons_included} left)`
-                      : 'Per lesson'}
-                  </td>
-                  <td className="px-4 py-3 text-xs">
-                    {en.signed_at ? (
-                      <a
-                        href={`/api/v1/enrollments/${en.id}/signature`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-[#C81035] hover:underline"
-                      >
-                        Signed {formatDateIST(en.signed_at)}
-                      </a>
-                    ) : (
-                      <span className="text-[#888888]">Pending</span>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge color={en.status === 'active' ? 'emerald' : 'slate'} className="capitalize">
-                      {en.status}
-                    </Badge>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <DataTable
+          rows={rows}
+          columns={columns}
+          pageSize={8}
+          searchPlaceholder="Search learner, course, status..."
+        />
       )}
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create Enrollment" maxWidth="max-w-xl">

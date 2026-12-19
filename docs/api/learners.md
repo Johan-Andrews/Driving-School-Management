@@ -39,10 +39,14 @@ Manages learner profiles (deduped by unique phone), documents (stored outside we
 
 ### `POST /api/v1/learners/:id/documents`
 - Roles: `owner`, `office_staff`
-- Body: `{ docType, docNumber?, expiresOn?, fileDataUrl }` (PNG/JPG/WEBP/PDF base64 data URL, max 5 MB)
+- Body: `{ docType?, docNumber?, fileName?, replaceDocId?, expiresOn?, fileDataUrl }` (PDF, DOC, DOCX, PNG, JPG, WEBP base64 data URL, max 5 MB)
 
 ### `GET /api/v1/learners/:id/documents/:docId/file`
-- Streams uploaded file with ownership check.
+- Streams uploaded file with ownership check (`?download=1` triggers attachment download).
+
+### `DELETE /api/v1/learners/:id/documents/:docId`
+- Roles: `owner`, `office_staff`
+- Deletes the document record and removes the file from `server/uploads/learner-docs/`.
 
 ### `PATCH /api/v1/learners/:id/documents/:docId/verify`
 - Roles: `owner`, `office_staff`

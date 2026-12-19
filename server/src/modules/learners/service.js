@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import { conflict, forbidden, notFound } from '../../shared/errors.js';
 import { resolveUploadPath, saveDataUrlFile } from '../../shared/uploads.js';
 import { recordAudit } from '../audit/public.js';
@@ -153,6 +154,15 @@ export function uploadDocument(learnerId, body, actorId) {
   const learner = repo.getLearnerById(learnerId);
   if (!learner) throw notFound('Learner not found');
 
+  if (body.replaceDocId) {
+    const oldDoc = repo.getLearnerDocument(learner.id, body.replaceDocId);
+    if (oldDoc) {
+      const oldPath = resolveUploadPath(oldDoc.file_url);
+      if (oldPath && fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
+      repo.deleteLearnerDocument(learner.id, oldDoc.id);
+    }
+  }
+
   const saved = saveDataUrlFile({
     dataUrl: body.fileDataUrl,
     subdir: 'learner-docs',
@@ -160,21 +170,42 @@ export function uploadDocument(learnerId, body, actorId) {
 
   const doc = repo.insertLearnerDocument({
     learnerId: learner.id,
-    docType: body.docType,
-    docNumber: body.docNumber,
+    docType: body.docType || 'other',
+    docNumber: body.docNumber || body.fileName || null,
     fileUrl: saved.fileUrl,
     expiresOn: body.expiresOn || null,
   });
 
   recordAudit({
     actorId,
-    action: 'learner.document_uploaded',
+    action: body.replaceDocId ? 'learner.document_replaced' : 'learner.document_uploaded',
     entityType: 'learner_document',
     entityId: doc.id,
-    changes: { learner_id: learner.id, doc_type: doc.doc_type },
+    changes: { learner_id: learner.id, doc_type: doc.doc_type, file_name: doc.doc_number },
   });
 
   return doc;
+}
+
+export function deleteDocument(learnerId, docId, actorId) {
+  const doc = repo.getLearnerDocument(learnerId, docId);
+  if (!doc) throw notFound('Document not found');
+
+  const fullPath = resolveUploadPath(doc.file_url);
+  if (fullPath && fs.existsSync(fullPath)) {
+    fs.unlinkSync(fullPath);
+  }
+  repo.deleteLearnerDocument(learnerId, docId);
+
+  recordAudit({
+    actorId,
+    action: 'learner.document_deleted',
+    entityType: 'learner_document',
+    entityId: Number(docId),
+    changes: { learner_id: Number(learnerId), file_name: doc.doc_number },
+  });
+
+  return { deleted: true, id: Number(docId) };
 }
 
 export function getDocumentFile(learnerId, docId, user) {

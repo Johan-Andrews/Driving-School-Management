@@ -442,4 +442,37 @@ describe('Member A modules: auth, users, learners, enquiries, enrollments, licen
     expect(delRes.status).toBe(200);
     expect(delRes.body.data.deleted).toBe(true);
   });
+
+  it('supports uploading PDF/DOCX documents, replacing, downloading, and deleting from learners', async () => {
+    const staff = await loginAs(app, 'office@firstgear.in');
+    const pdfDataUrl = 'data:application/pdf;base64,' + Buffer.from('%PDF-1.4 test').toString('base64');
+    const docxDataUrl =
+      'data:application/vnd.openxmlformats-officedocument.wordprocessingml.document;base64,' +
+      Buffer.from('PK-docx-test').toString('base64');
+
+    const up1 = await staff.post('/api/v1/learners/1/documents').send({
+      fileName: 'aarav_form.pdf',
+      fileDataUrl: pdfDataUrl,
+    });
+    expect(up1.status).toBe(201);
+    expect(up1.body.data.doc_number).toBe('aarav_form.pdf');
+
+    // Replace with DOCX
+    const up2 = await staff.post('/api/v1/learners/1/documents').send({
+      fileName: 'aarav_updated.docx',
+      replaceDocId: up1.body.data.id,
+      fileDataUrl: docxDataUrl,
+    });
+    expect(up2.status).toBe(201);
+    expect(up2.body.data.doc_number).toBe('aarav_updated.docx');
+
+    // Download works
+    const dl = await staff.get(`/api/v1/learners/1/documents/${up2.body.data.id}/file?download=1`);
+    expect(dl.status).toBe(200);
+
+    // Delete removes record and file
+    const del = await staff.delete(`/api/v1/learners/1/documents/${up2.body.data.id}`);
+    expect(del.status).toBe(200);
+    expect(del.body.data.deleted).toBe(true);
+  });
 });

@@ -28,7 +28,10 @@ export function listLearners({ q, status, limit = 25, offset = 0 }) {
     .prepare(
       `SELECT id, learner_code, user_id, status, full_name, date_of_birth, gender, phone,
               whatsapp_phone, email, area, city, wants_vehicle${multiCol}, has_learner_licence,
-              prefers_female_instructor, created_at, updated_at
+              prefers_female_instructor, created_at, updated_at,
+              (SELECT d.id FROM learner_documents d WHERE d.learner_id = learners.id ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1) AS latest_doc_id,
+              (SELECT COALESCE(d.doc_number, d.file_url) FROM learner_documents d WHERE d.learner_id = learners.id ORDER BY d.uploaded_at DESC, d.id DESC LIMIT 1) AS latest_doc_name,
+              (SELECT COUNT(*) FROM learner_documents d WHERE d.learner_id = learners.id) AS docs_count
        FROM learners ${clause}
        ORDER BY created_at DESC, id DESC
        LIMIT ? OFFSET ?`
@@ -231,6 +234,13 @@ export function verifyLearnerDocument(learnerId, docId, verifiedBy) {
     `UPDATE learner_documents SET verified_by = ?, verified_at = ? WHERE learner_id = ? AND id = ?`
   ).run(Number(verifiedBy), utcNowSql(), Number(learnerId), Number(docId));
   return getLearnerDocument(learnerId, docId);
+}
+
+export function deleteLearnerDocument(learnerId, docId) {
+  const info = getDb()
+    .prepare('DELETE FROM learner_documents WHERE learner_id = ? AND id = ?')
+    .run(Number(learnerId), Number(docId));
+  return info.changes > 0;
 }
 
 export function listGuardiansForLearner(learnerId) {

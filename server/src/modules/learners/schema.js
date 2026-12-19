@@ -47,8 +47,10 @@ export const createLearnerSchema = z.object({
 export const updateLearnerSchema = createLearnerSchema.partial();
 
 export const uploadDocumentSchema = z.object({
-  docType: z.enum(docTypes),
-  docNumber: z.string().trim().max(80).optional().nullable(),
+  docType: z.enum(docTypes).optional().default('other'),
+  docNumber: z.string().trim().max(120).optional().nullable(),
+  fileName: z.string().trim().max(160).optional().nullable(),
+  replaceDocId: z.coerce.number().int().positive().optional().nullable(),
   expiresOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().or(z.literal('')).nullable(),
   fileDataUrl: z.string().min(20),
 });

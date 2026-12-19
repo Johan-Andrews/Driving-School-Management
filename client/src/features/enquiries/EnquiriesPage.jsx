@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   ErrorBanner,
   Field,
@@ -129,6 +130,54 @@ export function EnquiriesPage() {
 
   const rows = data?.data || [];
 
+  const columns = [
+    {
+      key: 'full_name',
+      label: 'Prospect',
+      sortValue: (enq) => `${enq.full_name} ${enq.phone || ''} ${enq.area || ''}`,
+      render: (enq) => (
+        <div>
+          <div className="font-medium text-[#171717]">{enq.full_name}</div>
+          <div className="text-xs text-[#666666]">
+            {enq.phone} {enq.area ? `• ${enq.area}` : ''}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'source',
+      label: 'Source',
+      cellClassName: 'capitalize text-[#666666]',
+      render: (enq) => enq.source.replace('_', ' '),
+    },
+    {
+      key: 'course_name',
+      label: 'Interest',
+      sortValue: (enq) => enq.course_name || enq.wants_vehicle || '',
+      render: (enq) => (
+        <div className="text-[#171717]">
+          <div>{enq.course_name || enq.wants_vehicle || '—'}</div>
+          {enq.has_learner_licence === 1 && <span className="text-xs text-[#1D6F42]">Has LL</span>}
+        </div>
+      ),
+    },
+    {
+      key: 'next_follow_up_at',
+      label: 'Follow-up',
+      cellClassName: 'whitespace-nowrap text-xs text-[#666666]',
+      render: (enq) => formatDateIST(enq.next_follow_up_at),
+    },
+    {
+      key: 'status',
+      label: 'Status',
+      render: (enq) => (
+        <Badge color={STATUS_COLOR[enq.status] || 'slate'} className="capitalize">
+          {enq.status.replace('_', ' ')}
+        </Badge>
+      ),
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -143,14 +192,7 @@ export function EnquiriesPage() {
       />
 
       <Card className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <input
-            type="text"
-            placeholder="Search name, phone, area..."
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            className={inputClass}
-          />
+        <div className="grid gap-3 sm:grid-cols-2">
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputClass}>
             <option value="">All statuses</option>
             <option value="new">New</option>
@@ -177,60 +219,27 @@ export function EnquiriesPage() {
       ) : rows.length === 0 ? (
         <EmptyState title="No enquiries found" description="Add a call, walk-in, or WhatsApp lead above." />
       ) : (
-        <Card className="overflow-x-auto p-0 sm:p-0">
-          <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
-              <tr>
-                <th className="px-4 py-3">Prospect</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3">Interest</th>
-                <th className="px-4 py-3">Follow-up</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F5ECE8]">
-              {rows.map((enq) => (
-                <tr key={enq.id} className="hover:bg-[#FFFDFC]">
-                  <td className="px-4 py-3">
-                    <div className="font-medium text-[#171717]">{enq.full_name}</div>
-                    <div className="text-xs text-[#666666]">
-                      {enq.phone} {enq.area ? `• ${enq.area}` : ''}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 capitalize text-[#666666]">{enq.source.replace('_', ' ')}</td>
-                  <td className="px-4 py-3 text-[#171717]">
-                    <div>{enq.course_name || enq.wants_vehicle || '—'}</div>
-                    {enq.has_learner_licence === 1 && <span className="text-xs text-[#1D6F42]">Has LL</span>}
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-[#666666]">
-                    {formatDateIST(enq.next_follow_up_at)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge color={STATUS_COLOR[enq.status] || 'slate'} className="capitalize">
-                      {enq.status.replace('_', ' ')}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => {
-                        setSelectedId(enq.id);
-                        setConvertCourseId(enq.interested_course ? String(enq.interested_course) : '');
-                        setLostReason(enq.lost_reason || '');
-                        setActionError('');
-                        setActionSuccess('');
-                      }}
-                    >
-                      Manage
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <DataTable
+          rows={rows}
+          columns={columns}
+          pageSize={8}
+          searchPlaceholder="Search prospect, phone, area, course..."
+          renderActions={(enq) => (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => {
+                setSelectedId(enq.id);
+                setConvertCourseId(enq.interested_course ? String(enq.interested_course) : '');
+                setLostReason(enq.lost_reason || '');
+                setActionError('');
+                setActionSuccess('');
+              }}
+            >
+              Manage
+            </Button>
+          )}
+        />
       )}
 
       {/* Quick Add Modal */}

@@ -6,6 +6,7 @@ import {
   Badge,
   Button,
   Card,
+  DataTable,
   EmptyState,
   ErrorBanner,
   Field,
@@ -29,14 +30,13 @@ const EMPTY_FORM = {
 export function UsersPage() {
   const qc = useQueryClient();
   const [roleFilter, setRoleFilter] = useState('');
-  const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['users', { roleFilter, search }],
-    queryFn: () => fetchUsers({ role: roleFilter, q: search, pageSize: 50 }),
+    queryKey: ['users', { roleFilter }],
+    queryFn: () => fetchUsers({ role: roleFilter, pageSize: 100 }),
   });
 
   const createMut = useMutation({
@@ -69,6 +69,48 @@ export function UsersPage() {
 
   const users = data?.data || [];
 
+  const columns = [
+    {
+      key: 'full_name',
+      label: 'Name',
+      cellClassName: 'font-medium text-[#171717]',
+    },
+    {
+      key: 'role',
+      label: 'Role',
+      render: (u) => (
+        <Badge color="indigo" className="capitalize">
+          {u.role.replace('_', ' ')}
+        </Badge>
+      ),
+    },
+    {
+      key: 'email',
+      label: 'Contact',
+      sortValue: (u) => `${u.email || ''} ${u.phone || ''}`,
+      render: (u) => (
+        <div className="text-[#666666]">
+          <div>{u.email || '—'}</div>
+          <div className="text-xs text-[#666666]">{u.phone || '—'}</div>
+        </div>
+      ),
+    },
+    {
+      key: 'last_login_at',
+      label: 'Last Login',
+      cellClassName: 'whitespace-nowrap text-xs text-[#666666]',
+      render: (u) => formatDateIST(u.last_login_at),
+    },
+    {
+      key: 'is_active',
+      label: 'Status',
+      sortValue: (u) => (u.is_active ? 'Active' : 'Disabled'),
+      render: (u) => (
+        <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
+      ),
+    },
+  ];
+
   return (
     <div>
       <PageHeader
@@ -83,23 +125,14 @@ export function UsersPage() {
       />
 
       <Card className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <input
-            type="text"
-            placeholder="Search name, email, or phone..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={inputClass}
-          />
-          <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={inputClass}>
-            <option value="">All roles</option>
-            {ROLES.map((r) => (
-              <option key={r} value={r}>
-                {r.replace('_', ' ')}
-              </option>
-            ))}
-          </select>
-        </div>
+        <select value={roleFilter} onChange={(e) => setRoleFilter(e.target.value)} className={`${inputClass} sm:w-56`}>
+          <option value="">All roles</option>
+          {ROLES.map((r) => (
+            <option key={r} value={r}>
+              {r.replace('_', ' ')}
+            </option>
+          ))}
+        </select>
       </Card>
 
       <ErrorBanner error={error || toggleActiveMut.error} />
@@ -108,51 +141,21 @@ export function UsersPage() {
       ) : users.length === 0 ? (
         <EmptyState title="No users found" description="Create a staff or user account to get started." />
       ) : (
-        <Card className="overflow-x-auto p-0 sm:p-0">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
-              <tr>
-                <th className="px-4 py-3">Name</th>
-                <th className="px-4 py-3">Role</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Last Login</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F5ECE8]">
-              {users.map((u) => (
-                <tr key={u.id} className="hover:bg-[#FFFDFC]">
-                  <td className="px-4 py-3 font-medium text-[#171717]">{u.full_name}</td>
-                  <td className="px-4 py-3">
-                    <Badge color="indigo" className="capitalize">
-                      {u.role.replace('_', ' ')}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-[#666666]">
-                    <div>{u.email || '—'}</div>
-                    <div className="text-xs text-[#666666]">{u.phone || '—'}</div>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-[#666666]">
-                    {formatDateIST(u.last_login_at)}
-                  </td>
-                  <td className="px-4 py-3">
-                    <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
-                    >
-                      {u.is_active ? 'Disable' : 'Enable'}
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </Card>
+        <DataTable
+          rows={users}
+          columns={columns}
+          pageSize={8}
+          searchPlaceholder="Search name, email, phone, role..."
+          renderActions={(u) => (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
+            >
+              {u.is_active ? 'Disable' : 'Enable'}
+            </Button>
+          )}
+        />
       )}
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create User Account">
