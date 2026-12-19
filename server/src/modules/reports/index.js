@@ -13,17 +13,19 @@ export const basePath = '/reports';
 export const router = Router();
 
 function buildSummary(db, { from, to }) {
-  const dateFilterIssued = from && to ? 'WHERE issued_on BETWEEN ? AND ?' : '';
-  const params = from && to ? [from, to] : [];
+  const hasRange = Boolean(from && to);
+  const params = hasRange ? [from, to] : [];
+  const monthParams = hasRange ? [from.slice(0, 7), to.slice(0, 7)] : [];
 
-  const billedRow = db
-    .prepare(`SELECT COALESCE(SUM(total_paise), 0) AS total_billed_paise, COUNT(*) AS invoice_count FROM invoices ${dateFilterIssued ? dateFilterIssued + " AND status NOT IN ('draft','void')" : "WHERE status NOT IN ('draft','void')"}`)
-    .get(...params);
+  const billedSql = hasRange
+    ? "SELECT COALESCE(SUM(total_paise), 0) AS total_billed_paise, COUNT(*) AS invoice_count FROM invoices WHERE issued_on BETWEEN ? AND ? AND status NOT IN ('draft','void')"
+    : "SELECT COALESCE(SUM(total_paise), 0) AS total_billed_paise, COUNT(*) AS invoice_count FROM invoices WHERE status NOT IN ('draft','void')";
+  const billedRow = db.prepare(billedSql).get(...params);
 
   const cashRow = db
     .prepare(
-      from && to
-        ? "SELECT COALESCE(SUM(collected_paise), 0) AS total_collected_paise FROM v_collections_daily WHERE day BETWEEN ? AND ?"
+      hasRange
+        ? 'SELECT COALESCE(SUM(collected_paise), 0) AS total_collected_paise FROM v_collections_daily WHERE day BETWEEN ? AND ?'
         : 'SELECT COALESCE(SUM(collected_paise), 0) AS total_collected_paise FROM v_collections_daily'
     )
     .get(...params);
@@ -31,23 +33,43 @@ function buildSummary(db, { from, to }) {
   const outstanding = db.prepare('SELECT * FROM v_learner_outstanding ORDER BY outstanding_paise DESC').all();
   const totalOutstandingPaise = outstanding.reduce((s, r) => s + (r.outstanding_paise || 0), 0);
 
-  const incomeByCourse = db.prepare('SELECT * FROM v_income_by_course_month ORDER BY month DESC, income_ex_gst_paise DESC').all();
-  const collectionsDaily = db.prepare('SELECT * FROM v_collections_daily ORDER BY day DESC LIMIT 30').all();
-  const vehicleCosts = db.prepare(
-    `SELECT vc.*, v.fleet_no, v.registration_no FROM v_vehicle_running_cost vc JOIN vehicles v ON v.id = vc.vehicle_id ORDER BY vc.month DESC`
-  ).all();
+  const monthWhere = hasRange ? 'WHERE month BETWEEN ? AND ?' : '';
+  const incomeByCourse = db
+    .prepare(`SELECT * FROM v_income_by_course_month ${monthWhere} ORDER BY month DESC, income_ex_gst_paise DESC`)
+    .all(...monthParams);
+  const collectionsDaily = db
+    .prepare(
+      hasRange
+        ? 'SELECT * FROM v_collections_daily WHERE day BETWEEN ? AND ? ORDER BY day DESC LIMIT 30'
+        : 'SELECT * FROM v_collections_daily ORDER BY day DESC LIMIT 30'
+    )
+    .all(...params);
+  const vehicleCosts = db
+    .prepare(
+      `SELECT vc.*, v.fleet_no, v.registration_no
+       FROM v_vehicle_running_cost vc
+       JOIN vehicles v ON v.id = vc.vehicle_id
+       ${hasRange ? 'WHERE vc.month BETWEEN ? AND ?' : ''}
+       ORDER BY vc.month DESC`
+    )
+    .all(...monthParams);
   const vehicleReliability = db.prepare('SELECT * FROM v_vehicle_reliability ORDER BY breakdowns_total DESC').all();
-  const passRate = db.prepare('SELECT * FROM v_first_attempt_pass_rate ORDER BY month DESC').all();
-  const enquiryFunnel = db.prepare('SELECT * FROM v_enquiry_funnel ORDER BY month DESC').all();
+  const passRate = db
+    .prepare(`SELECT * FROM v_first_attempt_pass_rate ${monthWhere} ORDER BY month DESC`)
+    .all(...monthParams);
+  const enquiryFunnel = db
+    .prepare(`SELECT * FROM v_enquiry_funnel ${monthWhere} ORDER BY month DESC`)
+    .all(...monthParams);
   const instructorHours = db
     .prepare(
       `SELECT ih.*, u.full_name AS instructor_name
        FROM v_instructor_hours ih
        JOIN instructors i ON i.id = ih.instructor_id
        JOIN users u ON u.id = i.user_id
+       ${hasRange ? 'WHERE ih.month BETWEEN ? AND ?' : ''}
        ORDER BY ih.month DESC, ih.hours DESC`
     )
-    .all();
+    .all(...monthParams);
 
   return {
     kpis: {

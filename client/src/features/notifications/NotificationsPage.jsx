@@ -1,13 +1,23 @@
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BellRing, Play } from 'lucide-react';
+import { BellRing, Play, Send } from 'lucide-react';
 import { apiFetch } from '../../app/api/http.js';
 import { formatDateIST } from '../../shared/utils/format.js';
 
 export function NotificationsPage() {
   const qc = useQueryClient();
+  const [statusFilter, setStatusFilter] = useState('');
+  const [tplForm, setTplForm] = useState({
+    code: '',
+    channel: 'whatsapp',
+    language: 'en',
+    subject: '',
+    body: '',
+  });
+
   const { data: queue = [] } = useQuery({
-    queryKey: ['notifications', 'list'],
-    queryFn: () => apiFetch('/notifications'),
+    queryKey: ['notifications', 'list', statusFilter],
+    queryFn: () => apiFetch(`/notifications${statusFilter ? `?status=${statusFilter}` : ''}`),
   });
   const { data: templates = [] } = useQuery({
     queryKey: ['notifications', 'templates'],
@@ -19,10 +29,31 @@ export function NotificationsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', 'list'] }),
   });
 
+  const dispatchMut = useMutation({
+    mutationFn: () => apiFetch('/notifications/dispatch', { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', 'list'] }),
+  });
+
   const retryMut = useMutation({
     mutationFn: (id) => apiFetch(`/notifications/${id}/retry`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', 'list'] }),
   });
+
+  const saveTplMut = useMutation({
+    mutationFn: (payload) => apiFetch('/notifications/templates', { method: 'PUT', body: payload }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications', 'templates'] });
+      setTplForm({ code: '', channel: 'whatsapp', language: 'en', subject: '', body: '' });
+    },
+  });
+
+  function handleSaveTemplate(e) {
+    e.preventDefault();
+    saveTplMut.mutate({
+      ...tplForm,
+      subject: tplForm.subject || null,
+    });
+  }
 
   return (
     <div className="space-y-6">
@@ -33,16 +64,34 @@ export function NotificationsPage() {
             Idempotent reminders for lessons, LL expiry, vehicle papers, and payment dues.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => runJobsMut.mutate()}
-          disabled={runJobsMut.isPending}
-          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
-        >
-          <Play className="h-4 w-4" />
-          {runJobsMut.isPending ? 'Running...' : 'Run Reminder Jobs & Dispatch'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => dispatchMut.mutate()}
+            disabled={dispatchMut.isPending}
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+            {dispatchMut.isPending ? 'Dispatching...' : 'Dispatch Queued'}
+          </button>
+          <button
+            type="button"
+            onClick={() => runJobsMut.mutate()}
+            disabled={runJobsMut.isPending}
+            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+          >
+            <Play className="h-4 w-4" />
+            {runJobsMut.isPending ? 'Running...' : 'Run Reminder Jobs & Dispatch'}
+          </button>
+        </div>
       </div>
+
+      {dispatchMut.data && (
+        <div className="rounded-xl border border-sky-200 bg-sky-50 p-3 text-sm text-sky-900">
+          Dispatched <strong>{dispatchMut.data.sent}</strong> of{' '}
+          <strong>{dispatchMut.data.processed}</strong> queued messages ({dispatchMut.data.failed} failed).
+        </div>
+      )}
 
       {runJobsMut.data && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">
@@ -53,10 +102,33 @@ export function NotificationsPage() {
       )}
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
-          <BellRing className="h-4 w-4 text-indigo-600" />
-          Notification Log ({queue.length})
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
+            <BellRing className="h-4 w-4 text-indigo-600" />
+            Notification Log ({queue.length})
+          </h2>
+          <div className="flex gap-1.5">
+            {[
+              { label: 'All', value: '' },
+              { label: 'Queued', value: 'queued' },
+              { label: 'Sent', value: 'sent' },
+              { label: 'Failed', value: 'failed' },
+            ].map((tab) => (
+              <button
+                key={tab.label}
+                type="button"
+                onClick={() => setStatusFilter(tab.value)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                  statusFilter === tab.value
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="border-b text-xs uppercase text-slate-400">
@@ -110,13 +182,100 @@ export function NotificationsPage() {
           {templates.map((t) => (
             <div key={`${t.code}-${t.channel}-${t.language}`} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
               <div className="flex items-center justify-between font-semibold text-slate-800">
-                <span className="font-mono">{t.code}</span>
-                <span className="uppercase text-indigo-600">{t.channel}</span>
+                <span className="font-mono">{t.code} ({t.language})</span>
+                <div className="flex items-center gap-2">
+                  <span className="uppercase text-indigo-600">{t.channel}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTplForm({
+                        code: t.code,
+                        channel: t.channel,
+                        language: t.language,
+                        subject: t.subject || '',
+                        body: t.body,
+                      })
+                    }
+                    className="text-indigo-600 hover:underline"
+                  >
+                    Edit
+                  </button>
+                </div>
               </div>
               <p className="mt-1 text-slate-600">{t.body}</p>
             </div>
           ))}
         </div>
+
+        <form onSubmit={handleSaveTemplate} className="mt-5 grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
+          <div>
+            <label className="block text-xs font-medium text-slate-600">Template Code</label>
+            <input
+              type="text"
+              required
+              placeholder="e.g. lesson_reminder"
+              value={tplForm.code}
+              onChange={(e) => setTplForm({ ...tplForm, code: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600">Channel</label>
+            <select
+              value={tplForm.channel}
+              onChange={(e) => setTplForm({ ...tplForm, channel: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            >
+              <option value="whatsapp">WhatsApp</option>
+              <option value="sms">SMS</option>
+              <option value="email">Email</option>
+              <option value="push">Push</option>
+            </select>
+          </div>
+          <div>
+            <label className="block text-xs font-medium text-slate-600">Language</label>
+            <select
+              value={tplForm.language}
+              onChange={(e) => setTplForm({ ...tplForm, language: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            >
+              <option value="en">English</option>
+              <option value="mr">Marathi</option>
+              <option value="hi">Hindi</option>
+            </select>
+          </div>
+          <div className="sm:col-span-3">
+            <label className="block text-xs font-medium text-slate-600">Subject (optional, for email)</label>
+            <input
+              type="text"
+              value={tplForm.subject}
+              onChange={(e) => setTplForm({ ...tplForm, subject: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <label className="block text-xs font-medium text-slate-600">Body (use {'{{variable}}'} placeholders)</label>
+            <textarea
+              rows={2}
+              required
+              value={tplForm.body}
+              onChange={(e) => setTplForm({ ...tplForm, body: e.target.value })}
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm"
+            />
+          </div>
+          {saveTplMut.isError && (
+            <div className="sm:col-span-3 text-xs text-red-600">{saveTplMut.error.message}</div>
+          )}
+          <div className="sm:col-span-3">
+            <button
+              type="submit"
+              disabled={saveTplMut.isPending}
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            >
+              {saveTplMut.isPending ? 'Saving...' : 'Save Template (Owner)'}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
   );

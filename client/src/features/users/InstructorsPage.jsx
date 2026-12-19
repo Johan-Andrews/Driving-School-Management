@@ -1,9 +1,5 @@
 import { useState } from 'react';
-<<<<<<< HEAD
 import { Link, useSearchParams } from 'react-router-dom';
-=======
-import { Link } from 'react-router-dom';
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, Search } from 'lucide-react';
 import { createInstructor, fetchInstructors } from './api.js';
@@ -30,14 +26,9 @@ const EMPTY_FORM = {
 
 export function InstructorsPage() {
   const qc = useQueryClient();
-<<<<<<< HEAD
   const [searchParams] = useSearchParams();
   const [q, setQ] = useState('');
   const [showCreate, setShowCreate] = useState(searchParams.get('add') === '1');
-=======
-  const [q, setQ] = useState('');
-  const [showCreate, setShowCreate] = useState(false);
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState('');
@@ -87,22 +78,14 @@ export function InstructorsPage() {
       />
 
       {notice && (
-<<<<<<< HEAD
-        <div className="mb-4 rounded-2xl border border-[#B7E4C7] bg-[#E9F7EF] px-4 py-2.5 text-sm font-medium text-[#1D6F42]">
-=======
         <div className="mb-4 rounded-lg border border-[#B7E4C7] bg-[#E9F7EF] px-3 py-2 text-sm text-[#1D6F42]">
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
           {notice}
         </div>
       )}
 
       <Card className="mb-4">
         <div className="relative max-w-md">
-<<<<<<< HEAD
-          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#888888]" />
-=======
           <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#888888]" />
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
           <input
             type="text"
             placeholder="Search name, email, phone, or employee code..."
@@ -117,20 +100,7 @@ export function InstructorsPage() {
       {isLoading ? (
         <LoadingSpinner />
       ) : rows.length === 0 ? (
-<<<<<<< HEAD
-        <EmptyState
-          title="No instructors found"
-          description="Add an instructor account to get started."
-          action={
-            <Button onClick={() => setShowCreate(true)}>
-              <Plus className="h-4 w-4" />
-              Add Instructor
-            </Button>
-          }
-        />
-=======
         <EmptyState title="No instructors found" description="Add an instructor account to get started." />
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
       ) : (
         <Card className="overflow-x-auto p-0 sm:p-0">
           <table className="w-full min-w-[680px] text-left text-sm">
@@ -147,19 +117,11 @@ export function InstructorsPage() {
             </thead>
             <tbody className="divide-y divide-[#F5ECE8]">
               {rows.map((inst) => (
-<<<<<<< HEAD
-                <tr key={inst.user_id} className="hover:bg-[#FCE6DC]/25">
-                  <td className="px-4 py-3">
-                    <Link
-                      to={`/instructors/${inst.user_id}`}
-                      className="font-semibold text-[#C81035] hover:underline"
-=======
                 <tr key={inst.user_id} className="hover:bg-[#FFFDFC]">
                   <td className="px-4 py-3">
                     <Link
                       to={`/instructors/${inst.user_id}`}
                       className="font-medium text-[#C81035] hover:underline"
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
                     >
                       {inst.full_name}
                     </Link>
@@ -169,11 +131,7 @@ export function InstructorsPage() {
                   </td>
                   <td className="px-4 py-3 text-[#666666]">
                     <div>{inst.phone || '—'}</div>
-<<<<<<< HEAD
-                    <div className="text-xs text-[#888888]">{inst.email || '—'}</div>
-=======
                     <div className="text-xs text-[#666666]">{inst.email || '—'}</div>
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
                   </td>
                   <td className="px-4 py-3 capitalize text-[#171717]">
                     {inst.vehicle_types || <span className="text-xs text-[#888888]">Not set</span>}
@@ -192,11 +150,7 @@ export function InstructorsPage() {
                   <td className="px-4 py-3 text-right">
                     <Link
                       to={`/instructors/${inst.user_id}`}
-<<<<<<< HEAD
-                      className="text-xs font-semibold text-[#C81035] hover:underline"
-=======
                       className="text-xs font-medium text-[#C81035] hover:underline"
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
                     >
                       View details
                     </Link>
@@ -210,11 +164,7 @@ export function InstructorsPage() {
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Add Instructor Account">
         <ErrorBanner error={formError} />
-<<<<<<< HEAD
-        <p className="mb-3 rounded-xl bg-[#FCE6DC]/60 px-3.5 py-2.5 text-xs text-[#666666]">
-=======
         <p className="mb-3 rounded-lg bg-[#FFFDFC] px-3 py-2 text-xs text-[#666666]">
->>>>>>> 0d2b684e469d83c364cbc5069b4c8de0ca134cd1
           Creates the instructor login account so they can sign in. Instructors cannot self-register.
         </p>
         <form onSubmit={handleCreate} className="space-y-4">
