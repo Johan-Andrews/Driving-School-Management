@@ -106,7 +106,7 @@ export function EnrollmentsPage() {
       />
 
       {hookNotice && (
-        <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+        <div className="mb-4 rounded-lg border border-[#B7E4C7] bg-[#E9F7EF] px-3 py-2 text-sm text-[#1D6F42]">
           {hookNotice}
         </div>
       )}
@@ -130,7 +130,7 @@ export function EnrollmentsPage() {
       ) : (
         <Card className="overflow-x-auto p-0 sm:p-0">
           <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
               <tr>
                 <th className="px-4 py-3">Learner</th>
                 <th className="px-4 py-3">Course</th>
@@ -140,28 +140,28 @@ export function EnrollmentsPage() {
                 <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F5ECE8]">
               {rows.map((en) => (
-                <tr key={en.id} className="hover:bg-slate-50/70">
+                <tr key={en.id} className="hover:bg-[#FFFDFC]">
                   <td className="px-4 py-3">
-                    <Link to={`/learners/${en.learner_id}`} className="font-medium text-indigo-700 hover:underline">
+                    <Link to={`/learners/${en.learner_id}`} className="font-medium text-[#C81035] hover:underline">
                       {en.learner_name}
                     </Link>
-                    <div className="text-xs text-slate-500">{en.learner_code}</div>
+                    <div className="text-xs text-[#666666]">{en.learner_code}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-800">{en.course_name}</div>
-                    <div className="text-xs text-slate-500">Enrolled {formatShortDate(en.enrolled_on)}</div>
+                    <div className="font-medium text-[#171717]">{en.course_name}</div>
+                    <div className="text-xs text-[#666666]">Enrolled {formatShortDate(en.enrolled_on)}</div>
                   </td>
-                  <td className="px-4 py-3 font-medium text-slate-900">
+                  <td className="px-4 py-3 font-medium text-[#171717]">
                     {formatRupees(en.fee_agreed_paise)}
                     {en.discount_paise > 0 && (
-                      <div className="text-xs font-normal text-emerald-700">
+                      <div className="text-xs font-normal text-[#1D6F42]">
                         -{formatRupees(en.discount_paise)} disc.
                       </div>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-slate-700">
+                  <td className="px-4 py-3 text-[#171717]">
                     {en.lessons_included != null
                       ? `${en.lessons_used || 0} / ${en.lessons_included} (${en.lessons_remaining ?? en.lessons_included} left)`
                       : 'Per lesson'}
@@ -172,12 +172,12 @@ export function EnrollmentsPage() {
                         href={`/api/v1/enrollments/${en.id}/signature`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-indigo-600 hover:underline"
+                        className="text-[#C81035] hover:underline"
                       >
                         Signed {formatDateIST(en.signed_at)}
                       </a>
                     ) : (
-                      <span className="text-slate-400">Pending</span>
+                      <span className="text-[#888888]">Pending</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -226,7 +226,7 @@ export function EnrollmentsPage() {
             </select>
           </Field>
           {selectedCourse && (
-            <div className="rounded-lg bg-indigo-50 p-3 text-xs text-indigo-900">
+            <div className="rounded-lg bg-[#FCE6DC]/60 p-3 text-xs text-[#171717]">
               Snapshot: <strong>{formatRupees(selectedCourse.price_paise)}</strong> •{' '}
               {selectedCourse.lessons_included ? `${selectedCourse.lessons_included} lessons` : 'Per lesson'} •{' '}
               {selectedCourse.lesson_minutes} min each
@@ -252,7 +252,7 @@ export function EnrollmentsPage() {
               />
             </Field>
           </div>
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          <label className="inline-flex items-center gap-2 text-sm text-[#171717]">
             <input
               type="checkbox"
               checked={form.pickupRequired}

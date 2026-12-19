@@ -279,4 +279,129 @@ describe('Member A modules: auth, users, learners, enquiries, enrollments, licen
     expect(auditRes.status).toBe(200);
     expect(auditRes.body.data.length).toBeGreaterThan(0);
   });
+
+  it('serves role-scoped dashboards for owner, office_staff, instructor, learner, and guardian', async () => {
+    const owner = await loginAs(app, 'owner@firstgear.in');
+    const ownerDash = await owner.get('/api/v1/learners/dashboard');
+    expect(ownerDash.status).toBe(200);
+    expect(ownerDash.body.data.role).toBe('owner');
+    expect(ownerDash.body.data.counts).toBeDefined();
+    expect(Array.isArray(ownerDash.body.data.usersByRole)).toBe(true);
+
+    const office = await loginAs(app, 'office@firstgear.in');
+    const officeDash = await office.get('/api/v1/learners/dashboard');
+    expect(officeDash.status).toBe(200);
+    expect(officeDash.body.data.role).toBe('office_staff');
+    expect(Array.isArray(officeDash.body.data.followUps)).toBe(true);
+
+    const instructor = await loginAs(app, 'anjali@firstgear.in');
+    const instDash = await instructor.get('/api/v1/learners/dashboard');
+    expect(instDash.status).toBe(200);
+    expect(instDash.body.data.role).toBe('instructor');
+    expect(instDash.body.data.instructor.employee_code).toBe('INST-01');
+    expect(Array.isArray(instDash.body.data.shifts)).toBe(true);
+
+    const learner = await loginAs(app, 'aarav@example.com');
+    const learnerDash = await learner.get('/api/v1/learners/dashboard');
+    expect(learnerDash.status).toBe(200);
+    expect(learnerDash.body.data.role).toBe('learner');
+    expect(learnerDash.body.data.learners).toHaveLength(1);
+    expect(learnerDash.body.data.learners[0].recentNotes.every((n) => n.private_note === undefined)).toBe(true);
+
+    const guardian = await loginAs(app, 'suresh.parent@example.com');
+    const guardianDash = await guardian.get('/api/v1/learners/dashboard');
+    expect(guardianDash.status).toBe(200);
+    expect(guardianDash.body.data.role).toBe('guardian');
+    expect(guardianDash.body.data.learners).toHaveLength(1);
+    expect(guardianDash.body.data.learners[0].learner.full_name).toBe('Aarav Sharma');
+    expect(guardianDash.body.data.learners[0].recentNotes.every((n) => n.private_note === undefined)).toBe(true);
+  });
+
+  it('restricts self-registration to learners, office_staff creation to owner, and instructor management to owner/office_staff', async () => {
+    // Public registration MUST reject non-learner roles / extra role field
+    for (const forbiddenRole of ['owner', 'office_staff', 'instructor', 'guardian']) {
+      const denied = await request(app).post('/api/v1/auth/register').send({
+        role: forbiddenRole,
+        fullName: 'Blocked User',
+        email: `${forbiddenRole}@example.com`,
+        password: 'Password@123',
+      });
+      expect(denied.status).toBe(400);
+    }
+
+    // Learner self-registration succeeds and creates a linked learner row
+    const newLearner = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Riya Kulkarni',
+      email: 'riya@example.com',
+      phone: '9822100004',
+      area: 'Viman Nagar',
+      password: 'Password@123',
+    });
+    expect(newLearner.status).toBe(201);
+    expect(newLearner.body.data.user.role).toBe('learner');
+    expect(newLearner.body.data.learnerId).toBeTruthy();
+
+    // Duplicate email rejected with 409
+    const dup = await request(app).post('/api/v1/auth/register').send({
+      fullName: 'Dup User',
+      email: 'riya@example.com',
+      password: 'Password@123',
+    });
+    expect(dup.status).toBe(409);
+
+    // Only OWNER can create office_staff
+    const office = await loginAs(app, 'office@firstgear.in');
+    const officeCannotCreateStaff = await office.post('/api/v1/users').send({
+      role: 'office_staff',
+      fullName: 'Unauthorized Staff',
+      email: 'unauth.staff@firstgear.in',
+      password: 'Password@123',
+    });
+    expect(officeCannotCreateStaff.status).toBe(403);
+
+    const owner = await loginAs(app, 'owner@firstgear.in');
+    const ownerCreatesStaff = await owner.post('/api/v1/users').send({
+      role: 'office_staff',
+      fullName: 'Pooja Kale',
+      email: 'pooja.office@firstgear.in',
+      phone: '9822100002',
+      password: 'Password@123',
+    });
+    expect(ownerCreatesStaff.status).toBe(201);
+    expect(ownerCreatesStaff.body.data.role).toBe('office_staff');
+
+    // BOTH owner and office_staff can add instructors & view instructor details
+    const staffAddsInst = await office.post('/api/v1/users/instructors').send({
+      fullName: 'Kiran Shinde',
+      email: 'kiran.inst@firstgear.in',
+      phone: '9822100003',
+      password: 'Password@123',
+    });
+    expect(staffAddsInst.status).toBe(201);
+    expect(staffAddsInst.body.data.user.role).toBe('instructor');
+
+    const instListByOffice = await office.get('/api/v1/users/instructors');
+    expect(instListByOffice.status).toBe(200);
+    expect(instListByOffice.body.data.length).toBeGreaterThanOrEqual(3);
+
+    const instDetailByOffice = await office.get('/api/v1/users/instructors/3');
+    expect(instDetailByOffice.status).toBe(200);
+    expect(instDetailByOffice.body.data.employee_code).toBe('INST-01');
+    expect(instDetailByOffice.body.data.vehicle_types).toContain('car');
+
+    const instDetailByOwner = await owner.get('/api/v1/users/instructors/3');
+    expect(instDetailByOwner.status).toBe(200);
+
+    // Instructors and learners cannot access instructor management endpoints
+    const instructor = await loginAs(app, 'anjali@firstgear.in');
+    expect((await instructor.get('/api/v1/users/instructors')).status).toBe(403);
+    expect((await instructor.post('/api/v1/users/instructors').send({
+      fullName: 'Nope',
+      email: 'nope@firstgear.in',
+      password: 'Password@123',
+    })).status).toBe(403);
+
+    const learnerAgent = await loginAs(app, 'aarav@example.com');
+    expect((await learnerAgent.get('/api/v1/users/instructors')).status).toBe(403);
+  });
 });

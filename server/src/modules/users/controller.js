@@ -33,3 +33,28 @@ export function updateUser(req, res, next) {
     next(err);
   }
 }
+
+export function listInstructors(req, res, next) {
+  try {
+    const result = service.listInstructors(req.query);
+    return ok(res, result.data, result.meta);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function getInstructorDetail(req, res, next) {
+  try {
+    return ok(res, service.getInstructorDetail(req.params.id));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function createInstructor(req, res, next) {
+  try {
+    return created(res, service.createInstructorAccount({ ...req.body, actorId: req.user.id }));
+  } catch (err) {
+    next(err);
+  }
+}

@@ -4,6 +4,14 @@ Manages learner profiles (deduped by unique phone), documents (stored outside we
 
 ## Endpoints
 
+### `GET /api/v1/learners/dashboard`
+- Roles: `owner`, `office_staff`, `instructor`, `learner`, `guardian`
+- Returns role-scoped dashboard summary data:
+  - `owner`: KPI counts (`active_learners`, `open_enquiries`, `collections_month_paise`, `outstanding_paise`, `licence_alerts`, `pending_docs`), `usersByRole`, `upcomingDlTests`, `licenceAlerts`, `recentAudit`.
+  - `office_staff`: KPI counts, `followUps`, `unverifiedDocs`, `upcomingTests`, `licenceAlerts`.
+  - `instructor`: linked `instructor` profile, `counts` (`today_lessons`, `upcoming_lessons`, `month_lessons`, `month_hours`), `todayLessons`, `upcomingLessons`, `shifts`, `recentLearners`.
+  - `learner` / `guardian`: `learners` array (own record for learner; linked records for guardian) with enrollment countdown, upcoming lessons, recent instructor feedback (never includes `private_note`), licence dates, balance, and theory readiness.
+
 ### `GET /api/v1/learners`
 - Roles: `owner`, `office_staff`, `instructor`
 - Query: `q` (matches name, phone, learner_code, email), `status`, `page`, `pageSize`

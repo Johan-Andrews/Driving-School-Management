@@ -110,7 +110,7 @@ export function UsersPage() {
       ) : (
         <Card className="overflow-x-auto p-0 sm:p-0">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
               <tr>
                 <th className="px-4 py-3">Name</th>
                 <th className="px-4 py-3">Role</th>
@@ -120,20 +120,20 @@ export function UsersPage() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F5ECE8]">
               {users.map((u) => (
-                <tr key={u.id} className="hover:bg-slate-50/70">
-                  <td className="px-4 py-3 font-medium text-slate-900">{u.full_name}</td>
+                <tr key={u.id} className="hover:bg-[#FFFDFC]">
+                  <td className="px-4 py-3 font-medium text-[#171717]">{u.full_name}</td>
                   <td className="px-4 py-3">
                     <Badge color="indigo" className="capitalize">
                       {u.role.replace('_', ' ')}
                     </Badge>
                   </td>
-                  <td className="px-4 py-3 text-slate-600">
+                  <td className="px-4 py-3 text-[#666666]">
                     <div>{u.email || '—'}</div>
-                    <div className="text-xs text-slate-500">{u.phone || '—'}</div>
+                    <div className="text-xs text-[#666666]">{u.phone || '—'}</div>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs text-[#666666]">
                     {formatDateIST(u.last_login_at)}
                   </td>
                   <td className="px-4 py-3">

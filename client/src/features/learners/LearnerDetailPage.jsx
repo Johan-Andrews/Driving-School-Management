@@ -103,7 +103,7 @@ export function LearnerDetailPage() {
   return (
     <div className="space-y-5">
       <div className="mb-1">
-        <Link to="/learners" className="inline-flex items-center gap-1 text-sm text-indigo-600 hover:underline">
+        <Link to="/learners" className="inline-flex items-center gap-1 text-sm text-[#C81035] hover:underline">
           <ArrowLeft className="h-4 w-4" /> Back to Learners
         </Link>
       </div>
@@ -129,26 +129,26 @@ export function LearnerDetailPage() {
       {/* Summary Metrics */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
-          <div className="text-xs font-medium uppercase text-slate-500">Outstanding Balance</div>
-          <div className="mt-1 text-xl font-bold text-slate-900">
+          <div className="text-xs font-medium uppercase text-[#666666]">Outstanding Balance</div>
+          <div className="mt-1 text-xl font-bold text-[#171717]">
             {formatRupees(balance?.outstanding_paise || 0)}
           </div>
         </Card>
         <Card>
-          <div className="text-xs font-medium uppercase text-slate-500">Active Enrollments</div>
-          <div className="mt-1 text-xl font-bold text-slate-900">
+          <div className="text-xs font-medium uppercase text-[#666666]">Active Enrollments</div>
+          <div className="mt-1 text-xl font-bold text-[#171717]">
             {enrollments.filter((e) => e.status === 'active').length}
           </div>
         </Card>
         <Card>
-          <div className="text-xs font-medium uppercase text-slate-500">Licence Stage</div>
-          <div className="mt-1 text-base font-semibold capitalize text-slate-900">
+          <div className="text-xs font-medium uppercase text-[#666666]">Licence Stage</div>
+          <div className="mt-1 text-base font-semibold capitalize text-[#171717]">
             {licenceApplications[0]?.stage?.replace(/_/g, ' ') || 'Not started'}
           </div>
         </Card>
         <Card>
-          <div className="text-xs font-medium uppercase text-slate-500">Theory Readiness</div>
-          <div className="mt-1 text-base font-semibold text-slate-900">
+          <div className="text-xs font-medium uppercase text-[#666666]">Theory Readiness</div>
+          <div className="mt-1 text-base font-semibold text-[#171717]">
             {readiness ? `${readiness.avg_score_pct ?? 0}% (${readiness.is_ready ? 'Ready' : 'Practicing'})` : 'No attempts'}
           </div>
         </Card>
@@ -156,16 +156,16 @@ export function LearnerDetailPage() {
 
       {/* Enrollments */}
       <Card>
-        <h2 className="mb-3 text-base font-semibold text-slate-900">Enrollments & Countdown</h2>
+        <h2 className="mb-3 text-base font-semibold text-[#171717]">Enrollments & Countdown</h2>
         {enrollments.length === 0 ? (
-          <p className="text-sm text-slate-500">No enrollments yet.</p>
+          <p className="text-sm text-[#666666]">No enrollments yet.</p>
         ) : (
           <div className="space-y-2">
             {enrollments.map((en) => (
-              <div key={en.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 text-sm">
+              <div key={en.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#F2E9E5] p-3 text-sm">
                 <div>
-                  <div className="font-medium text-slate-900">{en.course_name}</div>
-                  <div className="text-xs text-slate-500">
+                  <div className="font-medium text-[#171717]">{en.course_name}</div>
+                  <div className="text-xs text-[#666666]">
                     Enrolled {formatShortDate(en.enrolled_on)} • Agreed fee {formatRupees(en.fee_agreed_paise)}
                     {en.signed_at ? ` • Signed ${formatDateIST(en.signed_at)}` : ' • Unsigned'}
                   </div>
@@ -190,7 +190,7 @@ export function LearnerDetailPage() {
         {/* Documents */}
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">Documents ({documents.length})</h2>
+            <h2 className="text-base font-semibold text-[#171717]">Documents ({documents.length})</h2>
             {canEdit && (
               <Button size="sm" variant="secondary" onClick={() => setDocModal(true)}>
                 <FileUp className="h-3.5 w-3.5" /> Upload
@@ -198,14 +198,14 @@ export function LearnerDetailPage() {
             )}
           </div>
           {documents.length === 0 ? (
-            <p className="text-sm text-slate-500">No documents uploaded yet.</p>
+            <p className="text-sm text-[#666666]">No documents uploaded yet.</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {documents.map((d) => (
-                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-2.5">
+                <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#F2E9E5] p-2.5">
                   <div>
-                    <div className="font-medium capitalize text-slate-800">{d.doc_type.replace(/_/g, ' ')}</div>
-                    <div className="text-xs text-slate-500">
+                    <div className="font-medium capitalize text-[#171717]">{d.doc_type.replace(/_/g, ' ')}</div>
+                    <div className="text-xs text-[#666666]">
                       {d.doc_number || 'No number'} • Uploaded {formatShortDate(d.uploaded_at)}
                     </div>
                   </div>
@@ -214,7 +214,7 @@ export function LearnerDetailPage() {
                       href={`/api/v1/learners/${learner.id}/documents/${d.id}/file`}
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-medium text-indigo-600 hover:underline"
+                      className="text-xs font-medium text-[#C81035] hover:underline"
                     >
                       Open
                     </a>
@@ -239,7 +239,7 @@ export function LearnerDetailPage() {
         {/* Guardians */}
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-slate-900">Guardians ({guardians.length})</h2>
+            <h2 className="text-base font-semibold text-[#171717]">Guardians ({guardians.length})</h2>
             {canEdit && (
               <Button size="sm" variant="secondary" onClick={() => setGuardianModal(true)}>
                 <UserPlus className="h-3.5 w-3.5" /> Link
@@ -247,16 +247,16 @@ export function LearnerDetailPage() {
             )}
           </div>
           {guardians.length === 0 ? (
-            <p className="text-sm text-slate-500">No linked guardians.</p>
+            <p className="text-sm text-[#666666]">No linked guardians.</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {guardians.map((g) => (
-                <li key={g.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
+                <li key={g.id} className="flex items-center justify-between rounded-lg border border-[#F2E9E5] p-2.5">
                   <div>
-                    <div className="font-medium text-slate-800">
-                      {g.full_name} {g.relationship && <span className="text-xs text-slate-500">({g.relationship})</span>}
+                    <div className="font-medium text-[#171717]">
+                      {g.full_name} {g.relationship && <span className="text-xs text-[#666666]">({g.relationship})</span>}
                     </div>
-                    <div className="text-xs text-slate-500">
+                    <div className="text-xs text-[#666666]">
                       {g.phone || g.email || '—'} {g.is_payer ? '• Payer' : ''}
                     </div>
                   </div>
@@ -264,7 +264,7 @@ export function LearnerDetailPage() {
                     <button
                       type="button"
                       onClick={() => unlinkMut.mutate(g.id)}
-                      className="rounded p-1 text-slate-400 hover:bg-red-50 hover:text-red-600"
+                      className="rounded p-1 text-[#888888] hover:bg-[#FDE8EC] hover:text-[#C81035]"
                       aria-label="Unlink guardian"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -280,25 +280,25 @@ export function LearnerDetailPage() {
       {/* Lessons, Invoices & Enquiries */}
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">Recent Lessons ({lessons.length})</h2>
+          <h2 className="mb-3 text-base font-semibold text-[#171717]">Recent Lessons ({lessons.length})</h2>
           {lessons.length === 0 ? (
-            <p className="text-sm text-slate-500">No lessons scheduled yet.</p>
+            <p className="text-sm text-[#666666]">No lessons scheduled yet.</p>
           ) : (
             <ul className="space-y-2 text-sm">
               {lessons.slice(0, 10).map((l) => (
-                <li key={l.id} className="rounded-lg border border-slate-200 p-2.5">
+                <li key={l.id} className="rounded-lg border border-[#F2E9E5] p-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="font-medium text-slate-800">{formatDateIST(l.start_at)}</span>
+                    <span className="font-medium text-[#171717]">{formatDateIST(l.start_at)}</span>
                     <Badge color={l.status === 'completed' ? 'emerald' : 'slate'} className="capitalize">
                       {l.status.replace('_', ' ')}
                     </Badge>
                   </div>
-                  <div className="mt-0.5 text-xs text-slate-500">
+                  <div className="mt-0.5 text-xs text-[#666666]">
                     {l.instructor_name || 'Unassigned'} • {l.vehicle_fleet_no || l.kind}
                   </div>
-                  {l.note_summary && <p className="mt-1 text-xs text-slate-700">{l.note_summary}</p>}
+                  {l.note_summary && <p className="mt-1 text-xs text-[#171717]">{l.note_summary}</p>}
                   {l.private_note && (
-                    <p className="mt-1 rounded bg-amber-50 px-2 py-1 text-xs text-amber-800">
+                    <p className="mt-1 rounded bg-[#FCE6DC] px-2 py-1 text-xs text-[#A30C2A]">
                       Staff note: {l.private_note}
                     </p>
                   )}
@@ -309,29 +309,29 @@ export function LearnerDetailPage() {
         </Card>
 
         <Card>
-          <h2 className="mb-3 text-base font-semibold text-slate-900">Invoices & Enquiries</h2>
+          <h2 className="mb-3 text-base font-semibold text-[#171717]">Invoices & Enquiries</h2>
           {invoices.length === 0 ? (
-            <p className="text-sm text-slate-500">No invoices yet.</p>
+            <p className="text-sm text-[#666666]">No invoices yet.</p>
           ) : (
             <ul className="mb-4 space-y-2 text-sm">
               {invoices.map((inv) => (
-                <li key={inv.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-2.5">
+                <li key={inv.id} className="flex items-center justify-between rounded-lg border border-[#F2E9E5] p-2.5">
                   <div>
-                    <div className="font-medium text-slate-800">{inv.invoice_no}</div>
-                    <div className="text-xs text-slate-500">Issued {formatShortDate(inv.issued_on)}</div>
+                    <div className="font-medium text-[#171717]">{inv.invoice_no}</div>
+                    <div className="text-xs text-[#666666]">Issued {formatShortDate(inv.issued_on)}</div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-slate-900">{formatRupees(inv.total_paise)}</div>
-                    <div className="text-xs text-slate-500">Bal: {formatRupees(inv.balance_paise ?? 0)}</div>
+                    <div className="font-semibold text-[#171717]">{formatRupees(inv.total_paise)}</div>
+                    <div className="text-xs text-[#666666]">Bal: {formatRupees(inv.balance_paise ?? 0)}</div>
                   </div>
                 </li>
               ))}
             </ul>
           )}
-          <div className="border-t border-slate-200 pt-3">
-            <h3 className="mb-2 text-xs font-semibold uppercase text-slate-500">Enquiries ({enquiries.length})</h3>
+          <div className="border-t border-[#F2E9E5] pt-3">
+            <h3 className="mb-2 text-xs font-semibold uppercase text-[#666666]">Enquiries ({enquiries.length})</h3>
             {enquiries.map((enq) => (
-              <div key={enq.id} className="flex items-center justify-between py-1 text-xs text-slate-600">
+              <div key={enq.id} className="flex items-center justify-between py-1 text-xs text-[#666666]">
                 <span className="capitalize">
                   {enq.source.replace('_', ' ')} • {enq.course_name || 'Unspecified'}
                 </span>
@@ -442,7 +442,7 @@ export function LearnerDetailPage() {
               className={inputClass}
             />
           </Field>
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          <label className="inline-flex items-center gap-2 text-sm text-[#171717]">
             <input
               type="checkbox"
               checked={gForm.isPayer}
