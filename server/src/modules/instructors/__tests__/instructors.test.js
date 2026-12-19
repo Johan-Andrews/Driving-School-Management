@@ -120,6 +120,20 @@ describe('Instructors module API', () => {
     const approveRes = await owner.patch(`/api/v1/instructors/time-off/${reqRes.body.data.id}`).send({ status: 'approved' });
     expect(approveRes.status).toBe(200);
     expect(approveRes.body.data.status).toBe('approved');
+
+    // Sick day requested by instructor must also start as pending so owner can accept or reject
+    const sickReq = await inst.post('/api/v1/instructors/1/time-off').send({
+      kind: 'sick',
+      startAt: '2026-12-29 00:00:00',
+      endAt: '2026-12-29 15:00:00',
+      reason: 'Fever',
+    });
+    expect(sickReq.status).toBe(201);
+    expect(sickReq.body.data.status).toBe('pending');
+
+    const rejectRes = await owner.patch(`/api/v1/instructors/time-off/${sickReq.body.data.id}`).send({ status: 'rejected' });
+    expect(rejectRes.status).toBe(200);
+    expect(rejectRes.body.data.status).toBe('rejected');
   });
 });
 
