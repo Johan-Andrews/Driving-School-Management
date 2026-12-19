@@ -96,6 +96,10 @@ export function getInstructorDetail(userId) {
   return detail;
 }
 
+/**
+ * Allows Owner & Office Staff to create an instructor login account (writes only `users`).
+ * Vehicle certifications & shifts live in Member B's `instructors` module.
+ */
 export function createInstructorAccount({ fullName, email = null, phone = null, password, actorId = null }) {
   const user = createUser({
     role: 'instructor',
@@ -108,6 +112,6 @@ export function createInstructorAccount({ fullName, email = null, phone = null, 
   return {
     user,
     profileLinked: false,
-    note: 'Instructor login created. Add vehicle certifications and shifts via the instructors module.',
+    note: 'Instructor login created. Add vehicle certifications and shifts via Member B\'s instructors module.',
   };
 }

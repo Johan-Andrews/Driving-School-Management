@@ -216,3 +216,19 @@ function safeCall(fn, fallback) {
     return fallback;
   }
 }
+
+export function getDashboard(user) {
+  switch (user.role) {
+    case 'owner':
+      return { role: 'owner', ...repo.getOwnerDashboardData() };
+    case 'office_staff':
+      return { role: 'office_staff', ...repo.getOfficeDashboardData() };
+    case 'instructor':
+      return { role: 'instructor', ...repo.getInstructorDashboardData(user.id) };
+    case 'learner':
+    case 'guardian':
+      return repo.getLearnerOrGuardianDashboardData(user);
+    default:
+      throw forbidden('Unsupported role');
+  }
+}

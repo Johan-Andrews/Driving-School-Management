@@ -15,10 +15,12 @@ export const router = Router();
 
 router.use(requireAuth);
 
+// Instructor management & details: accessible to BOTH owner and office_staff
 router.get('/instructors', requireRole('owner', 'office_staff'), validate(listInstructorsSchema, 'query'), ctrl.listInstructors);
 router.post('/instructors', requireRole('owner', 'office_staff'), validate(createInstructorSchema), ctrl.createInstructor);
 router.get('/instructors/:id', requireRole('owner', 'office_staff'), ctrl.getInstructorDetail);
 
+// General user management (including creating office_staff / owner): OWNER ONLY
 router.use(requireRole('owner'));
 router.get('/', validate(listUsersSchema, 'query'), ctrl.listUsers);
 router.get('/:id', ctrl.getUser);

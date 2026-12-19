@@ -1,5 +1,6 @@
 import { getDb } from '../../config/db.js';
 import { utcNowSql } from '../../shared/time.js';
+import { renderTemplate, sendViaProvider } from './providers.js';
 
 export function listTemplates() {
   return getDb().prepare('SELECT * FROM notification_templates ORDER BY code, channel, language').all();
@@ -33,20 +34,57 @@ export function listNotifications({ status, limit = 100 }) {
     .all(...params);
 }
 
-export function dispatchQueuedNotifications() {
+export async function dispatchQueuedNotifications() {
   const db = getDb();
   const due = db
-    .prepare("SELECT * FROM notifications WHERE status = 'queued' AND scheduled_for <= ? ORDER BY scheduled_for ASC LIMIT 50")
+    .prepare(
+      `SELECT n.*, l.phone AS learner_phone, l.email AS learner_email, u.phone AS user_phone, u.email AS user_email
+       FROM notifications n
+       LEFT JOIN learners l ON l.id = n.learner_id
+       LEFT JOIN users u ON u.id = n.user_id
+       WHERE n.status = 'queued' AND n.scheduled_for <= ?
+       ORDER BY n.scheduled_for ASC LIMIT 50`
+    )
     .all(utcNowSql());
 
-  const markSent = db.prepare("UPDATE notifications SET status = 'sent', sent_at = ? WHERE id = ?");
+  const tplStmt = db.prepare(
+    "SELECT subject, body FROM notification_templates WHERE code = ? AND channel = ? AND language = 'en' LIMIT 1"
+  );
+  const markSent = db.prepare("UPDATE notifications SET status = 'sent', sent_at = ?, error = NULL WHERE id = ?");
+  const markFailed = db.prepare("UPDATE notifications SET status = 'failed', error = ? WHERE id = ?");
+
   let sentCount = 0;
+  let failedCount = 0;
 
   for (const row of due) {
-    // Provider interface: logs to console now; swap in WhatsApp/SMS/email SDK here
-    console.log(`[NOTIFY:${row.channel.toUpperCase()}] template=${row.template_code} learner=${row.learner_id} payload=${row.payload}`);
-    markSent.run(utcNowSql(), row.id);
-    sentCount += 1;
+    try {
+      const tpl = tplStmt.get(row.template_code, row.channel);
+      const payload = JSON.parse(row.payload || '{}');
+      const message = renderTemplate(tpl?.body, payload);
+      const recipient =
+        row.channel === 'email'
+          ? row.learner_email || row.user_email || 'unknown@firstgear.in'
+          : row.learner_phone || row.user_phone || 'unknown';
+
+      await sendViaProvider(row.channel, { recipient, subject: tpl?.subject, message, row });
+      markSent.run(utcNowSql(), row.id);
+      sentCount += 1;
+    } catch (err) {
+      markFailed.run(String(err?.message || err), row.id);
+      failedCount += 1;
+    }
   }
-  return { processed: due.length, sent: sentCount };
+
+  return { processed: due.length, sent: sentCount, failed: failedCount };
+}
+
+export function retryNotification(id) {
+  const db = getDb();
+  const row = db.prepare('SELECT * FROM notifications WHERE id = ?').get(id);
+  if (!row) return null;
+  db.prepare("UPDATE notifications SET status = 'queued', error = NULL, scheduled_for = ? WHERE id = ?").run(
+    utcNowSql(),
+    id
+  );
+  return db.prepare('SELECT * FROM notifications WHERE id = ?').get(id);
 }

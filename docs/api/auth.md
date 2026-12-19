@@ -4,6 +4,13 @@ JWT authentication stored in httpOnly `fg_token` cookie (`sameSite: lax`).
 
 ## Endpoints
 
+### `POST /api/v1/auth/register`
+- Public (**learner self-registration only**). Rejects unexpected fields (such as `role`) via strict Zod validation.
+- Owners, office staff, and instructors cannot self-register. Office staff are created only by `owner` (`POST /api/v1/users`); instructors are created only by `owner` or `office_staff` (`POST /api/v1/users/instructors`).
+- Body: `{ fullName, email?, phone?, password, area? }` (at least one of `email` or `phone` required; password min 8 chars).
+- Creates a `users` row (`role: 'learner'`) and creates/links a `learners` row by matching phone. Sets `fg_token` httpOnly cookie and logs `auth.register` in `audit_log`.
+- Response `201`: `{ data: { user, learnerId } }`
+
 ### `POST /api/v1/auth/login`
 - Public. Accepts `{ identifier, password }` where `identifier` is email or phone.
 - Sets `fg_token` httpOnly cookie.

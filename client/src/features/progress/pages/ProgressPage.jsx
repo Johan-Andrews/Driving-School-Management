@@ -1,0 +1,356 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Award, CheckCircle2, Lock, NotebookPen, Star } from 'lucide-react';
+import { useAuth } from '../../../app/auth/AuthContext.jsx';
+import { formatDateIST } from '../../../shared/utils/format.js';
+import {
+  fetchAccessibleLearners,
+  fetchLearnerProgress,
+  fetchPendingNotes,
+  fetchSkills,
+  saveLessonNote,
+} from '../api.js';
+
+function RatingButtons({ value, onChange }) {
+  return (
+    <div className="flex gap-1">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button
+          key={n}
+          type="button"
+          onClick={() => onChange(n)}
+          className={`h-9 w-9 rounded-lg text-sm font-bold transition active:scale-95 ${
+            value === n
+              ? 'bg-indigo-600 text-white shadow-sm'
+              : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+          }`}
+        >
+          {n}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function ProgressPage() {
+  const { user } = useAuth();
+  const isStaff = ['owner', 'office_staff', 'instructor'].includes(user?.role);
+  const qc = useQueryClient();
+
+  const [selectedLearnerId, setSelectedLearnerId] = useState('');
+  const [selectedLessonId, setSelectedLessonId] = useState('');
+  const [noteForm, setNoteForm] = useState({
+    summary: '',
+    overallRating: 4,
+    homework: '',
+    privateNote: '',
+    markCompleted: true,
+    scores: {},
+  });
+  const [banner, setBanner] = useState(null);
+
+  const learnersQ = useQuery({ queryKey: ['progress-learners'], queryFn: fetchAccessibleLearners });
+  const learners = learnersQ.data || [];
+  const activeLearnerId = selectedLearnerId || (learners[0] ? String(learners[0].id) : '');
+
+  const progressQ = useQuery({
+    queryKey: ['learner-progress', activeLearnerId],
+    queryFn: () => fetchLearnerProgress(activeLearnerId),
+    enabled: Boolean(activeLearnerId),
+  });
+
+  const pendingQ = useQuery({
+    queryKey: ['progress-pending-notes'],
+    queryFn: fetchPendingNotes,
+    enabled: isStaff,
+  });
+
+  const pendingLessons = pendingQ.data || [];
+  const activeLesson = pendingLessons.find((l) => String(l.id) === selectedLessonId) || null;
+  const skillsQ = useQuery({
+    queryKey: ['progress-skills', activeLesson?.vehicle_type || 'car'],
+    queryFn: () => fetchSkills(activeLesson?.vehicle_type || undefined),
+    enabled: isStaff,
+  });
+
+  const saveMut = useMutation({
+    mutationFn: () => {
+      const skillScores = Object.entries(noteForm.scores)
+        .filter(([, rating]) => rating >= 1 && rating <= 5)
+        .map(([skillId, rating]) => ({ skillId: Number(skillId), rating }));
+      return saveLessonNote(Number(selectedLessonId), {
+        summary: noteForm.summary || undefined,
+        overallRating: noteForm.overallRating,
+        homework: noteForm.homework || undefined,
+        privateNote: noteForm.privateNote || undefined,
+        markCompleted: noteForm.markCompleted,
+        skillScores,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['progress-pending-notes'] });
+      qc.invalidateQueries({ queryKey: ['learner-progress'] });
+      qc.invalidateQueries({ queryKey: ['daily-board'] });
+      setSelectedLessonId('');
+      setNoteForm({ summary: '', overallRating: 4, homework: '', privateNote: '', markCompleted: true, scores: {} });
+      setBanner({ type: 'ok', text: 'Post-lesson note & skill scores saved.' });
+    },
+    onError: (err) => setBanner({ type: 'error', text: err.message }),
+  });
+
+  const progress = progressQ.data;
+  const skills = skillsQ.data || [];
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Progress & Lesson Notes</h1>
+          <p className="text-sm text-slate-500">
+            Skill ratings (1–5), course countdown, and homework. Private instructor notes are staff-only.
+          </p>
+        </div>
+        {learners.length > 1 && (
+          <select
+            value={activeLearnerId}
+            onChange={(e) => setSelectedLearnerId(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-900"
+          >
+            {learners.map((l) => (
+              <option key={l.id} value={l.id}>{l.full_name}</option>
+            ))}
+          </select>
+        )}
+      </div>
+
+      {banner && (
+        <div
+          className={`flex items-center justify-between rounded-lg border px-4 py-2.5 text-sm ${
+            banner.type === 'error' ? 'border-red-200 bg-red-50 text-red-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          }`}
+        >
+          <span>{banner.text}</span>
+          <button type="button" onClick={() => setBanner(null)} className="font-semibold">×</button>
+        </div>
+      )}
+
+      {/* Mobile-first Post-lesson Note Writer (Staff / Instructor) */}
+      {isStaff && (
+        <div className="rounded-xl border border-indigo-200 bg-white p-5 space-y-4">
+          <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+            <NotebookPen className="h-4 w-4 text-indigo-600" /> Write Post-Lesson Note
+          </div>
+
+          <select
+            value={selectedLessonId}
+            onChange={(e) => setSelectedLessonId(e.target.value)}
+            className="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm"
+          >
+            <option value="">Select a lesson without a note…</option>
+            {pendingLessons.map((l) => (
+              <option key={l.id} value={l.id}>
+                {formatDateIST(l.start_at)} — {l.learner_name} ({l.fleet_no || l.kind})
+              </option>
+            ))}
+          </select>
+
+          {activeLesson && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                saveMut.mutate();
+              }}
+              className="space-y-4 border-t border-slate-100 pt-4"
+            >
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-slate-600">Overall lesson rating</div>
+                <RatingButtons
+                  value={noteForm.overallRating}
+                  onChange={(n) => setNoteForm((f) => ({ ...f, overallRating: n }))}
+                />
+              </div>
+
+              <label className="block text-xs font-semibold text-slate-600">
+                What was practised (visible to learner & parent)
+                <textarea
+                  rows={2}
+                  value={noteForm.summary}
+                  onChange={(e) => setNoteForm((f) => ({ ...f, summary: e.target.value }))}
+                  placeholder="e.g. Clutch control, smooth gear changes, mirror checks."
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-600">
+                Homework / next focus
+                <input
+                  value={noteForm.homework}
+                  onChange={(e) => setNoteForm((f) => ({ ...f, homework: e.target.value }))}
+                  placeholder="e.g. Practice parallel parking cues"
+                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-amber-800">
+                <span className="inline-flex items-center gap-1"><Lock className="h-3.5 w-3.5" /> Private Staff Note (never shown to learner/parent)</span>
+                <textarea
+                  rows={2}
+                  value={noteForm.privateNote}
+                  onChange={(e) => setNoteForm((f) => ({ ...f, privateNote: e.target.value }))}
+                  placeholder="Internal handover notes for instructors & office"
+                  className="mt-1 w-full rounded-lg border border-amber-300 bg-amber-50/40 px-3 py-2 text-sm font-normal text-slate-900"
+                />
+              </label>
+
+              <div>
+                <div className="mb-2 text-xs font-semibold text-slate-600">Rate skills (1 = needs work, 5 = test-ready)</div>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {skills.map((sk) => (
+                    <div key={sk.id} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2">
+                      <span className="text-xs font-medium text-slate-800">{sk.name}</span>
+                      <RatingButtons
+                        value={noteForm.scores[sk.id] || 0}
+                        onChange={(n) => setNoteForm((f) => ({ ...f, scores: { ...f.scores, [sk.id]: n } }))}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={noteForm.markCompleted}
+                    onChange={(e) => setNoteForm((f) => ({ ...f, markCompleted: e.target.checked }))}
+                    className="rounded border-slate-300 text-indigo-600"
+                  />
+                  Mark lesson completed
+                </label>
+                <button
+                  type="submit"
+                  disabled={saveMut.isPending}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                >
+                  <CheckCircle2 className="h-4 w-4" /> Save Note
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      )}
+
+      {/* Learner Progress View */}
+      {progressQ.isLoading ? (
+        <div className="p-4 text-sm text-slate-500">Loading progress…</div>
+      ) : progressQ.isError ? (
+        <div className="rounded-lg bg-red-50 p-4 text-sm text-red-700">{progressQ.error.message}</div>
+      ) : progress ? (
+        <div className="space-y-6">
+          {/* Course Countdown */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            {progress.enrollments.map((en) => {
+              const total = en.lessons_included || 0;
+              const used = en.lessons_used || 0;
+              const pct = total > 0 ? Math.min(100, Math.round((used / total) * 100)) : 0;
+              return (
+                <div key={en.enrollment_id} className="rounded-xl border border-slate-200 bg-white p-5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-slate-900">{en.course_name}</span>
+                    <span className="rounded-full bg-indigo-50 px-2.5 py-0.5 text-xs font-medium capitalize text-indigo-700">
+                      {en.status}
+                    </span>
+                  </div>
+                  <div className="mt-3 text-2xl font-bold text-slate-900">
+                    {used} <span className="text-base font-normal text-slate-500">of {total || '∞'} lessons used</span>
+                  </div>
+                  {total > 0 && (
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-indigo-600 transition-all" style={{ width: `${pct}%` }} />
+                    </div>
+                  )}
+                  <div className="mt-2 flex flex-wrap gap-3 text-xs text-slate-500">
+                    <span>Remaining: {en.lessons_remaining ?? '—'}</span>
+                    <span>Booked ahead: {en.lessons_booked_ahead}</span>
+                    {en.extra_lessons_taken > 0 && (
+                      <span className="font-medium text-amber-700">Extra taken: {en.extra_lessons_taken}</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Latest Skill Ratings */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-900">
+              <Award className="h-4 w-4 text-indigo-600" /> Latest Skill Scores — {progress.learner.full_name}
+            </div>
+            {progress.skills.length === 0 ? (
+              <p className="text-sm text-slate-400">No skills assessed yet.</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {progress.skills.map((s) => (
+                  <div key={s.skill_id} className="rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold text-slate-900">{s.skill_name}</span>
+                      <span className="inline-flex items-center gap-0.5 rounded bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white">
+                        <Star className="h-3 w-3 fill-current" /> {s.rating}/5
+                      </span>
+                    </div>
+                    {s.comment && <p className="mt-1 text-xs text-slate-600">{s.comment}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Lesson Notes History */}
+          <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
+            <div className="text-sm font-semibold text-slate-900">Lesson Notes History</div>
+            {progress.lessonNotes.length === 0 ? (
+              <p className="text-sm text-slate-400">No lesson notes recorded yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {progress.lessonNotes.map((n) => (
+                  <div key={n.lesson_id} className="rounded-lg border border-slate-200 p-4 space-y-2 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-semibold text-slate-900">
+                        {formatDateIST(n.start_at)} · {n.instructor_name || 'Instructor'} {n.fleet_no ? `(${n.fleet_no})` : ''}
+                      </div>
+                      {n.overall_rating && (
+                        <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-700">
+                          Rating {n.overall_rating}/5
+                        </span>
+                      )}
+                    </div>
+                    {n.summary && <p className="text-slate-700">{n.summary}</p>}
+                    {n.homework && (
+                      <p className="text-xs text-indigo-700"><span className="font-semibold">Homework:</span> {n.homework}</p>
+                    )}
+                    {isStaff && n.private_note && (
+                      <p className="flex items-start gap-1.5 rounded bg-amber-50 px-2.5 py-1.5 text-xs text-amber-900">
+                        <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                        <span><span className="font-semibold">Private staff note:</span> {n.private_note}</span>
+                      </p>
+                    )}
+                    {n.skill_scores.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {n.skill_scores.map((sc) => (
+                          <span key={sc.skill_id} className="rounded bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                            {sc.skill_name}: <strong>{sc.rating}/5</strong>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+

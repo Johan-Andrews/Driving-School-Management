@@ -102,7 +102,7 @@ export function LearnersPage() {
       <Card className="mb-4">
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="relative sm:col-span-2">
-            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#888888]" />
             <input
               type="text"
               placeholder="Search by name, phone, or learner code..."
@@ -139,7 +139,7 @@ export function LearnersPage() {
       ) : (
         <Card className="overflow-x-auto p-0 sm:p-0">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
               <tr>
                 <th className="px-4 py-3">Learner</th>
                 <th className="px-4 py-3">Phone</th>
@@ -149,25 +149,25 @@ export function LearnersPage() {
                 <th className="px-4 py-3 text-right">History</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F5ECE8]">
               {rows.map((l) => (
-                <tr key={l.id} className="hover:bg-slate-50/70">
+                <tr key={l.id} className="hover:bg-[#FFFDFC]">
                   <td className="px-4 py-3">
-                    <Link to={`/learners/${l.id}`} className="font-medium text-indigo-700 hover:underline">
+                    <Link to={`/learners/${l.id}`} className="font-medium text-[#C81035] hover:underline">
                       {l.full_name}
                     </Link>
-                    <div className="text-xs text-slate-500">{l.learner_code}</div>
+                    <div className="text-xs text-[#666666]">{l.learner_code}</div>
                   </td>
-                  <td className="px-4 py-3 text-slate-700">{l.phone || '—'}</td>
-                  <td className="px-4 py-3 text-slate-600">{l.area || '—'}</td>
-                  <td className="px-4 py-3 capitalize text-slate-600">{l.wants_vehicle || '—'}</td>
+                  <td className="px-4 py-3 text-[#171717]">{l.phone || '—'}</td>
+                  <td className="px-4 py-3 text-[#666666]">{l.area || '—'}</td>
+                  <td className="px-4 py-3 capitalize text-[#666666]">{l.wants_vehicle || '—'}</td>
                   <td className="px-4 py-3">
                     <Badge color={STATUS_COLOR[l.status] || 'slate'} className="capitalize">
                       {l.status}
                     </Badge>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <Link to={`/learners/${l.id}`} className="text-xs font-medium text-indigo-600 hover:underline">
+                    <Link to={`/learners/${l.id}`} className="text-xs font-medium text-[#C81035] hover:underline">
                       View 360°
                     </Link>
                   </td>
@@ -176,7 +176,7 @@ export function LearnersPage() {
             </tbody>
           </table>
 
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-600">
+          <div className="flex items-center justify-between border-t border-[#F2E9E5] px-4 py-3 text-xs text-[#666666]">
             <span>
               Page {meta.page} of {totalPages} ({meta.total} learners)
             </span>
@@ -195,7 +195,7 @@ export function LearnersPage() {
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Add New Learner">
         <ErrorBanner error={formError} />
         {duplicate && (
-          <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="mb-4 rounded-lg border border-[#F5CBB8] bg-[#FCE6DC] p-3 text-sm text-[#171717]">
             Existing learner found: <strong>{duplicate.full_name}</strong> ({duplicate.learner_code}).{' '}
             <Link to={`/learners/${duplicate.id}`} className="underline">
               Open profile
@@ -258,7 +258,7 @@ export function LearnersPage() {
               className={inputClass}
             />
           </Field>
-          <div className="flex flex-wrap gap-4 text-sm text-slate-700">
+          <div className="flex flex-wrap gap-4 text-sm text-[#171717]">
             <label className="inline-flex items-center gap-2">
               <input
                 type="checkbox"

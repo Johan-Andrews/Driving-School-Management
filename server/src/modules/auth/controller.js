@@ -1,4 +1,4 @@
-import { ok } from '../../shared/respond.js';
+import { created, ok } from '../../shared/respond.js';
 import * as service from './service.js';
 
 export function login(req, res, next) {
@@ -10,6 +10,20 @@ export function login(req, res, next) {
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
     return ok(res, { user });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function register(req, res, next) {
+  try {
+    const { user, token, learnerId, guardianId, linkedLearnerId } = service.register(req.body);
+    res.cookie('fg_token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    return created(res, { user, learnerId, guardianId, linkedLearnerId });
   } catch (err) {
     next(err);
   }

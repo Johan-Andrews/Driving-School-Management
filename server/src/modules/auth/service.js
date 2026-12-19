@@ -126,3 +126,38 @@ export function changePassword(userId, { currentPassword, newPassword }) {
 
   return { changed: true };
 }
+
+export function register(body) {
+  const hash = bcrypt.hashSync(body.password, 10);
+  // Self-registration is strictly restricted to learners
+  const { user, learnerId } = repo.registerUserTx({
+    role: 'learner',
+    fullName: body.fullName,
+    email: body.email || null,
+    phone: body.phone || null,
+    passwordHash: hash,
+    area: body.area || null,
+  });
+
+  const payload = {
+    id: user.id,
+    role: user.role,
+    fullName: user.full_name,
+    email: user.email,
+    phone: user.phone,
+  };
+  const token = jwt.sign(payload, env.jwtSecret, { expiresIn: '7d' });
+
+  recordAudit({
+    actorId: user.id,
+    action: 'auth.register',
+    entityType: 'user',
+    entityId: user.id,
+    changes: {
+      role: 'learner',
+      learner_id: learnerId,
+    },
+  });
+
+  return { user: payload, token, learnerId, guardianId: null, linkedLearnerId: null };
+}

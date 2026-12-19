@@ -78,6 +78,7 @@ export function updateUser(id, fields) {
   return getUserById(id);
 }
 
+// Read-only views over Member B's instructor/lesson tables for Owner & Office Staff
 export function listInstructors({ q, isActive, limit = 50, offset = 0 }) {
   const db = getDb();
   const where = ["u.role = 'instructor'"];
@@ -88,7 +89,7 @@ export function listInstructors({ q, isActive, limit = 50, offset = 0 }) {
     params.push(isActive ? 1 : 0);
   }
   if (q) {
-    where.push("(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR COALESCE(i.employee_code, '') LIKE ?)");
+    where.push('(u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ? OR COALESCE(i.employee_code, \'\') LIKE ?)');
     const like = `%${q}%`;
     params.push(like, like, like, like);
   }
