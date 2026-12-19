@@ -1,0 +1,20 @@
+{
+  "name": "firstgear",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "description": "FirstGear Driving School Management System",
+  "workspaces": [
+    "server",
+    "client"
+  ],
+  "scripts": {
+    "migrate": "node db/migrate.js",
+    "dev": "concurrently \"npm --workspace=server run dev\" \"npm --workspace=client run dev\"",
+    "test": "npm --workspace=server run test",
+    "build": "npm --workspace=client run build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
