@@ -12,6 +12,14 @@ export function listLearners(req, res, next) {
   }
 }
 
+export function getDashboard(req, res, next) {
+  try {
+    return ok(res, service.getDashboard(req.user));
+  } catch (err) {
+    next(err);
+  }
+}
+
 export function getLearner(req, res, next) {
   try {
     return ok(res, service.getLearner(req.params.id, req.user));

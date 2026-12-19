@@ -1,8 +1,8 @@
 # FirstGear DSMS: Database Design (v1)
 
-Stack assumed: **PostgreSQL 14+** (tested on 16). The schema uses Postgres exclusion constraints to make double-booking impossible at the database level. Files: `01_schema.sql` (51 tables, triggers, 14 views), `02_seed.sql` (settings, 4 courses, skills, message templates).
+Stack used: **SQLite 3.35+** (via Node's built-in `node:sqlite`, stored in `db/firstgear.db`). The schema uses a `lesson_slots` table and SQLite triggers to make double-booking impossible at the database level. Files: `schema.sql` / `db/migrations/001_schema.sql` (51 tables, triggers, 15 views), `db/migrations/002_seed.sql` (settings, 4 courses, skills, message templates).
 
-Run: `createdb firstgear && psql firstgear -f 01_schema.sql -f 02_seed.sql`
+Run: `npm run migrate` (applies all `.sql` files in `db/migrations/` to `db/firstgear.db`).
 
 ## 1. Domains and tables
 
@@ -106,5 +106,5 @@ Fleet and licence modules: split between A (licence, RTO) and B (fleet, fines) a
 ## 7. Next steps
 
 1. Review this schema together; agree on the decisions in section 3 and the assumptions in section 4.
-2. Pick the stack (suggestion: Node/NestJS or Django + this Postgres schema, React/Next.js web, PWA for phones). Use a migration tool (Prisma Migrate, Alembic or Flyway) and turn `01_schema.sql` into migration 001.
+2. Stack: Node.js + Express 4 + built-in `node:sqlite` (`db/migrations/001_schema.sql`), React 18 + Vite + Tailwind CSS v4.
 3. Write the API contract for the scheduling flow first, since it is the riskiest part.

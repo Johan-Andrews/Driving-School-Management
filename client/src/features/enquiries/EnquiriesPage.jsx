@@ -179,7 +179,7 @@ export function EnquiriesPage() {
       ) : (
         <Card className="overflow-x-auto p-0 sm:p-0">
           <table className="w-full min-w-[680px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
               <tr>
                 <th className="px-4 py-3">Prospect</th>
                 <th className="px-4 py-3">Source</th>
@@ -189,21 +189,21 @@ export function EnquiriesPage() {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F5ECE8]">
               {rows.map((enq) => (
-                <tr key={enq.id} className="hover:bg-slate-50/70">
+                <tr key={enq.id} className="hover:bg-[#FFFDFC]">
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-900">{enq.full_name}</div>
-                    <div className="text-xs text-slate-500">
+                    <div className="font-medium text-[#171717]">{enq.full_name}</div>
+                    <div className="text-xs text-[#666666]">
                       {enq.phone} {enq.area ? `• ${enq.area}` : ''}
                     </div>
                   </td>
-                  <td className="px-4 py-3 capitalize text-slate-600">{enq.source.replace('_', ' ')}</td>
-                  <td className="px-4 py-3 text-slate-700">
+                  <td className="px-4 py-3 capitalize text-[#666666]">{enq.source.replace('_', ' ')}</td>
+                  <td className="px-4 py-3 text-[#171717]">
                     <div>{enq.course_name || enq.wants_vehicle || '—'}</div>
-                    {enq.has_learner_licence === 1 && <span className="text-xs text-emerald-700">Has LL</span>}
+                    {enq.has_learner_licence === 1 && <span className="text-xs text-[#1D6F42]">Has LL</span>}
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-500">
+                  <td className="whitespace-nowrap px-4 py-3 text-xs text-[#666666]">
                     {formatDateIST(enq.next_follow_up_at)}
                   </td>
                   <td className="px-4 py-3">
@@ -314,7 +314,7 @@ export function EnquiriesPage() {
               />
             </Field>
           </div>
-          <label className="inline-flex items-center gap-2 text-sm text-slate-700">
+          <label className="inline-flex items-center gap-2 text-sm text-[#171717]">
             <input
               type="checkbox"
               checked={form.hasLl}
@@ -350,7 +350,7 @@ export function EnquiriesPage() {
       >
         <ErrorBanner error={actionError} />
         {actionSuccess && (
-          <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <div className="mb-4 rounded-lg border border-[#B7E4C7] bg-[#E9F7EF] px-3 py-2 text-sm text-[#1D6F42]">
             {actionSuccess}
           </div>
         )}
@@ -358,11 +358,11 @@ export function EnquiriesPage() {
           <LoadingSpinner />
         ) : (
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#FFFDFC] p-3 text-sm">
               <div>
-                <div className="font-medium text-slate-900">{detail.phone}</div>
-                <div className="text-xs text-slate-500">
-                  <Link to={`/learners/${detail.learner_id}`} className="text-indigo-600 hover:underline">
+                <div className="font-medium text-[#171717]">{detail.phone}</div>
+                <div className="text-xs text-[#666666]">
+                  <Link to={`/learners/${detail.learner_id}`} className="text-[#C81035] hover:underline">
                     {detail.learner_code}
                   </Link>{' '}
                   • {detail.area || 'Pune'}
@@ -374,8 +374,8 @@ export function EnquiriesPage() {
             </div>
 
             {detail.status !== 'converted' && (
-              <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
-                <div className="mb-2 text-xs font-semibold uppercase text-indigo-800">
+              <div className="rounded-lg border border-[#F5CBB8] bg-[#FCE6DC]/45 p-3">
+                <div className="mb-2 text-xs font-semibold uppercase text-[#A30C2A]">
                   Convert to Enrollment (No Re-entry)
                 </div>
                 <div className="flex flex-col gap-2 sm:flex-row">
@@ -445,8 +445,8 @@ export function EnquiriesPage() {
               </div>
             )}
 
-            <div className="border-t border-slate-200 pt-3">
-              <h3 className="mb-2 text-xs font-semibold uppercase text-slate-500">Notes & History</h3>
+            <div className="border-t border-[#F2E9E5] pt-3">
+              <h3 className="mb-2 text-xs font-semibold uppercase text-[#666666]">Notes & History</h3>
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -467,9 +467,9 @@ export function EnquiriesPage() {
               </form>
               <ul className="max-h-40 space-y-1.5 overflow-y-auto text-xs">
                 {(detail.notes || []).map((n) => (
-                  <li key={n.id} className="rounded bg-slate-50 px-2.5 py-2 text-slate-700">
+                  <li key={n.id} className="rounded bg-[#FFFDFC] px-2.5 py-2 text-[#171717]">
                     <div>{n.note}</div>
-                    <div className="mt-0.5 text-[11px] text-slate-400">
+                    <div className="mt-0.5 text-[11px] text-[#888888]">
                       {n.author_name || 'Public'} • {formatDateIST(n.created_at)}
                     </div>
                   </li>

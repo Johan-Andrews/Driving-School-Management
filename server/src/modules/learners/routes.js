@@ -15,6 +15,8 @@ export const router = Router();
 
 router.use(requireAuth);
 
+router.get('/dashboard', ctrl.getDashboard);
+
 router.get('/', requireRole('owner', 'office_staff', 'instructor'), validate(listLearnersSchema, 'query'), ctrl.listLearners);
 router.post('/', requireRole('owner', 'office_staff'), validate(createLearnerSchema), ctrl.createLearner);
 

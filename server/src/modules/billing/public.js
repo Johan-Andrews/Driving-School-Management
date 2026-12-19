@@ -1,7 +1,22 @@
-import { getDb } from '../../config/db.js';
+import {
+  createEnrollmentInvoice,
+  createExtraLessonCharge as createCharge,
+  createRefresherCharge as createRefresher,
+  getLearnerBalance as getBalance,
+} from './repo.js';
+
+export function createInvoiceForEnrollment(enrollmentId, options = {}) {
+  return createEnrollmentInvoice(enrollmentId, options.actorId);
+}
+
+export function createExtraLessonCharge(lessonId) {
+  return createCharge(lessonId, null);
+}
+
+export function createRefresherCharge(lessonId) {
+  return createRefresher(lessonId, null);
+}
 
 export function getLearnerBalance(learnerId) {
-  return getDb()
-    .prepare('SELECT * FROM v_learner_outstanding WHERE learner_id = ?')
-    .get(learnerId) || { learner_id: learnerId, outstanding_paise: 0 };
+  return getBalance(learnerId);
 }

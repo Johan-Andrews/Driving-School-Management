@@ -55,7 +55,7 @@ export function AuditPage() {
       ) : (
         <Card className="overflow-x-auto p-0 sm:p-0">
           <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+            <thead className="border-b border-[#F2E9E5] bg-[#FFFDFC] text-xs font-semibold uppercase text-[#666666]">
               <tr>
                 <th className="px-4 py-3">Time (IST)</th>
                 <th className="px-4 py-3">Actor</th>
@@ -64,21 +64,21 @@ export function AuditPage() {
                 <th className="px-4 py-3">Changes</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[#F5ECE8]">
               {rows.map((r) => (
-                <tr key={r.id} className="hover:bg-slate-50/70">
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-600">{formatDateIST(r.at)}</td>
+                <tr key={r.id} className="hover:bg-[#FFFDFC]">
+                  <td className="whitespace-nowrap px-4 py-3 text-[#666666]">{formatDateIST(r.at)}</td>
                   <td className="px-4 py-3">
-                    <div className="font-medium text-slate-800">{r.actor_name || 'System'}</div>
-                    {r.actor_role && <div className="text-xs capitalize text-slate-500">{r.actor_role.replace('_', ' ')}</div>}
+                    <div className="font-medium text-[#171717]">{r.actor_name || 'System'}</div>
+                    {r.actor_role && <div className="text-xs capitalize text-[#666666]">{r.actor_role.replace('_', ' ')}</div>}
                   </td>
                   <td className="px-4 py-3">
                     <Badge color="indigo">{r.action}</Badge>
                   </td>
-                  <td className="whitespace-nowrap px-4 py-3 text-slate-700">
+                  <td className="whitespace-nowrap px-4 py-3 text-[#171717]">
                     {r.entity_type} {r.entity_id ? `#${r.entity_id}` : ''}
                   </td>
-                  <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-slate-600" title={JSON.stringify(r.changes)}>
+                  <td className="max-w-xs truncate px-4 py-3 font-mono text-xs text-[#666666]" title={JSON.stringify(r.changes)}>
                     {r.changes ? JSON.stringify(r.changes) : '—'}
                   </td>
                 </tr>
@@ -86,7 +86,7 @@ export function AuditPage() {
             </tbody>
           </table>
 
-          <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 text-xs text-slate-600">
+          <div className="flex items-center justify-between border-t border-[#F2E9E5] px-4 py-3 text-xs text-[#666666]">
             <span>
               Page {meta.page} of {totalPages} ({meta.total} entries)
             </span>

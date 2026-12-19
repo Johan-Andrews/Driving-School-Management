@@ -19,6 +19,11 @@ export function NotificationsPage() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', 'list'] }),
   });
 
+  const retryMut = useMutation({
+    mutationFn: (id) => apiFetch(`/notifications/${id}/retry`, { method: 'POST' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', 'list'] }),
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -80,6 +85,15 @@ export function NotificationsPage() {
                       <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold capitalize">
                         {n.status}
                       </span>
+                      {n.status === 'failed' && (
+                        <button
+                          type="button"
+                          onClick={() => retryMut.mutate(n.id)}
+                          className="ml-2 text-xs font-semibold text-indigo-600 hover:underline"
+                        >
+                          Retry
+                        </button>
+                      )}
                     </td>
                     <td className="py-2 text-xs text-slate-500">{formatDateIST(n.scheduled_for)}</td>
                   </tr>

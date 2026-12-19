@@ -74,9 +74,9 @@ export function SignaturePad({ onChange }) {
         onTouchStart={start}
         onTouchMove={move}
         onTouchEnd={end}
-        className="w-full touch-none rounded-lg border border-dashed border-slate-400 bg-slate-50"
+        className="w-full touch-none rounded-lg border border-dashed border-[#E6DCD7] bg-[#FFFDFC]"
       />
-      <div className="mt-1.5 flex items-center justify-between text-xs text-slate-500">
+      <div className="mt-1.5 flex items-center justify-between text-xs text-[#666666]">
         <span>Sign above using finger or mouse</span>
         <Button size="sm" variant="ghost" onClick={clear}>
           Clear
