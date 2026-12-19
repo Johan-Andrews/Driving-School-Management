@@ -34,7 +34,7 @@ function RatingButtons({ value, onChange }) {
 
 export function ProgressPage() {
   const { user } = useAuth();
-  const isStaff = ['owner', 'office_staff', 'instructor'].includes(user?.role);
+  const isStaff = ['owner', 'instructor'].includes(user?.role);
   const qc = useQueryClient();
 
   const [selectedLearnerId, setSelectedLearnerId] = useState('');

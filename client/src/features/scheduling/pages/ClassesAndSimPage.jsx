@@ -25,7 +25,7 @@ function istDateToUtcSql(dateStr, hhmm) {
 
 export function ClassesAndSimPage() {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'owner' || user?.role === 'office_staff';
+  const isAdmin = user?.role === 'office_staff';
   const isStaff = isAdmin || user?.role === 'instructor';
   const qc = useQueryClient();
 

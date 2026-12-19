@@ -28,7 +28,7 @@ import { CourseCountdownCard, LessonDetailPanel } from '../components/LessonDeta
 
 export function BookLessonPage() {
   const { user } = useAuth();
-  const isStaff = user?.role === 'owner' || user?.role === 'office_staff';
+  const isStaff = user?.role === 'office_staff';
   const qc = useQueryClient();
 
   const initialToday = todayIstDate();
