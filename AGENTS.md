@@ -8,9 +8,8 @@ and `db/reference-postgres/01_schema.sql` (the original schema design). Follow a
 
 1. Read the file `.member` in the repo root (gitignored; it contains one letter: `A`, `B`, `C` or `D`).
 2. If it does not exist, ask the user "Which team member are you (A, B, C or D)?" and create `.member`.
-3. You may only create or edit files that belong to that member (section 5). If a task needs a change in a file
-   owned by someone else, STOP and tell the user what change is needed and who owns it. Do not edit it yourself.
-4. Never touch another member's module, even to "fix a small bug". Describe the bug to the user instead.
+3. **STRICT NO-OVERLAP RULE:** You may ONLY create or edit files that belong to that member (section 5). No two members may ever overlap on or touch each other's files. If a task needs a change in a file owned by someone else, STOP and tell the user what change is needed and who owns it. Do not edit it yourself.
+4. Never touch another member's module, directory, or migration, even to "fix a small bug". Describe the bug to the user instead.
 
 ## 1. Product summary
 
@@ -32,55 +31,23 @@ Roles: owner, office_staff, instructor, learner, guardian (parent).
 | Frontend | React 18 + Vite (JavaScript, JSX), React Router, TanStack Query for server state |
 | Styling | Tailwind CSS (v4 with `@tailwindcss/vite`), mobile-first; most learners and instructors use phones |
 | Backend | Node.js 20+ and Express 4 (ES modules), `zod` for validation, `bcrypt`, `jsonwebtoken` (JWT in httpOnly cookie), `helmet`, `cors`, `pino` logging, `node-cron` for jobs |
-| Database | **MySQL 8.0 (local server), InnoDB, utf8mb4**, driver `mysql2/promise` with a connection pool. **No ORM.** Parameterised SQL only |
+| Database | **SQLite 3.35+ (local `db/firstgear.db`, `node:sqlite` in WAL mode, `PRAGMA foreign_keys = ON`)**. **No ORM.** Parameterised SQL only |
 | Migrations | Plain `.sql` files in `db/migrations/`, run by `db/migrate.js` (tracks applied files in a `schema_migrations` table) |
 | Tests | Vitest (+ supertest on the server). Every business rule you implement needs a test |
 | Quality | ESLint + Prettier, configured once in Phase 0 |
 | Version control | Git + GitHub. `main` is protected. Pull requests only. See section 9 |
 
-## 3. IMPORTANT: the schema must be ported from PostgreSQL to MySQL
+## 3. Database: SQLite (`schema.sql` -> `db/migrations/001_schema.sql`)
 
-`docs/DESIGN.md` and `db/reference-postgres/*.sql` were written for PostgreSQL 16. We use MySQL 8. The design
-decisions, table names, columns and business rules stay the same. Only the syntax and a few mechanisms change.
-This port is **Phase 0, task A0** and must be merged before anyone builds features. Output:
-`db/mysql/001_schema.sql` and `db/mysql/002_seed.sql` (then copied into `db/migrations/` as the first migration).
+`01_schema.sql` was originally written for PostgreSQL 16, and `schema.sql` is the **SQLite v2** port used by this project (`db/migrations/001_schema.sql` + `db/migrations/002_seed.sql`).
+All business rules, table names, and views stay the same:
 
-Translation rules:
-
-| PostgreSQL feature | MySQL 8 replacement |
-|---|---|
-| `GENERATED ALWAYS AS IDENTITY` | `BIGINT UNSIGNED AUTO_INCREMENT` |
-| `CREATE TYPE ... AS ENUM` | inline `ENUM(...)` on the column |
-| `citext` | `VARCHAR` with collation `utf8mb4_0900_ai_ci` |
-| `timestamptz` | `DATETIME(0)` storing **UTC**. Connection timezone `+00:00`. IST = UTC+5:30 (no daylight saving, so use fixed `INTERVAL 330 MINUTE` for local-time checks) |
-| `text` with UNIQUE | `VARCHAR(n)` |
-| `jsonb` / `inet` | `JSON` / `VARCHAR(45)` |
-| partial unique indexes | unique index over a **generated column** that is NULL when the condition is false (MySQL allows many NULLs in a unique index). Used for: one correct option per question, one live notification per entity/template/recipient |
-| `pg_trgm` fuzzy search | `FULLTEXT` index (ngram parser) on learner name, plus `LIKE 'term%'` on phone |
-| `DISTINCT ON`, `FILTER (WHERE ...)` | `ROW_NUMBER() OVER (...)`, `SUM(CASE WHEN ... THEN 1 ELSE 0 END)` |
-| `'infinity'` end date | `'9999-12-31 23:59:59'` |
-| PL/pgSQL functions and triggers | MySQL triggers / stored procedures. `next_document_no()` becomes a stored function using `INSERT ... ON DUPLICATE KEY UPDATE last_value = LAST_INSERT_ID(last_value + 1)` |
-| `CHECK` constraints | keep (enforced from MySQL 8.0.16) |
-
-### 3.1 No double-booking: the critical replacement
-MySQL has no exclusion constraints. Replace the four `EXCLUDE USING gist` constraints with a **slot table**:
-
-- All lesson start times must be on a 15-minute grid (`CHECK` minute % 15 = 0). Lessons are 30, 45 or 60 minutes, so they
-  occupy whole 15-minute cells.
-- Table `lesson_slots(lesson_id, resource_type ENUM('instructor','vehicle','simulator','learner'), resource_id, slot_start DATETIME, UNIQUE(resource_type, resource_id, slot_start))`.
-- `AFTER INSERT` / `AFTER UPDATE` triggers on `lessons` delete and rewrite that lesson's slot rows. Live statuses
-  (`scheduled`, `confirmed`, `in_progress`, `completed`, `no_show`) occupy slots; `cancelled`, `cancelled_late` and
-  `rescheduled` release them. A second booking hits the unique key and fails with MySQL error 1062, which the API
-  turns into "That slot was just taken".
-- Keep the validation trigger (instructor on shift, not on leave, certified for the vehicle type, vehicle not in
-  downtime, insurance not expired, lesson inside 06:00-20:00 IST on one day) as a `BEFORE INSERT/UPDATE` trigger using
-  `SIGNAL SQLSTATE '45000'` with clear messages. The API maps these to HTTP 409/422.
-- Keep the licence trigger (earliest test = learner licence issue date + 30 days, expiry = + 6 months, driving test
-  booking must fall in that window).
-- Prove the port with `db/tests/`: SQL or Vitest tests that try to double-book an instructor, a car and a learner,
-  book outside a shift, book a car in downtime, and book a driving test before the 30-day wait. All must be rejected.
-
-Keep `db/reference-postgres/` unchanged as read-only reference.
+- **Date-times:** `TEXT` in UTC (`'YYYY-MM-DD HH:MM:SS'`). IST = UTC + 330 minutes (`'+330 minutes'`).
+- **Money:** `INTEGER` paise (Rs 450 = `45000`, columns end in `_paise`). Never `REAL` or floats.
+- **Booleans & Enums:** `INTEGER` `0`/`1` and `TEXT` with `CHECK (... IN (...))`.
+- **No double-booking (`lesson_slots`):** `lessons_slots_ai` / `lessons_slots_au` triggers populate `lesson_slots(lesson_id, resource_type, resource_id, slot_start)` with `UNIQUE(resource_type, resource_id, slot_start)`. A second booking fails with `SQLITE_CONSTRAINT_UNIQUE`, which the API turns into HTTP 409 ("That slot was just taken").
+- **Validation & Licence Triggers:** `lessons_validate_bi/bu` and `rto_validate_bi/bu` use `RAISE(ABORT, '...')` (`SQLITE_CONSTRAINT_TRIGGER`), which the API maps to HTTP 422.
+- **Verified in `db/tests/db-rules.test.js`:** Double-booking, outside-shift booking, vehicle downtime, and 30-day LL wait tests all run against SQLite.
 
 ## 4. Business rules (live in the database and `school_settings`; do not hard-code in the UI)
 
@@ -142,14 +109,12 @@ firstgear/
     DESIGN.md                  design decisions and business rules (from the design package)
     api/                       one file per module: auth.md, learners.md, ... (owner writes their own)
   db/
-    reference-postgres/        01_schema.sql, 02_seed.sql  (READ ONLY reference)
-    mysql/                     001_schema.sql, 002_seed.sql (output of task A0)
+    firstgear.db               local SQLite database (gitignored, generated by npm run migrate)
     migrations/                numbered .sql files, run in order
     tests/                     tests for DB-level rules (double-booking etc.)
     migrate.js
-  server/
-    package.json
-    .env.example               DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, JWT_SECRET, PORT, CLIENT_ORIGIN
+  server/                      backend (Express 4 + Node.js)
+    .env.example               PORT, CLIENT_ORIGIN, JWT_SECRET, DB_PATH
     src/
       server.js                starts the app
       app.js                   express setup, auto-loads modules                        (A)
@@ -219,8 +184,8 @@ Cross-module flows (each side only calls the other's `public.js`):
 - Layering: `routes -> controller -> service -> repo`. SQL only in `repo.js`. No business logic in controllers or React components.
 - Validate every request body, query and params with zod. Check the user's role on every endpoint with `requireRole`. Learners see only their own data; guardians only their linked learners; instructors see their own schedule and the learners they teach.
 - Use transactions for multi-table writes. Use `SELECT ... FOR UPDATE` when reading before updating money or quota.
-- Map DB errors: duplicate key (1062) -> 409; trigger `SIGNAL 45000` -> 422 with the trigger's message; foreign key -> 400.
-- Time: stored and transmitted as UTC ISO-8601; displayed in `Asia/Kolkata` by the frontend. Never use browser local time for scheduling. Money: `DECIMAL(12,2)`, handled as strings or integer paise in code, never floats. Display as Indian rupees (en-IN).
+- Map DB errors: duplicate key (`SQLITE_CONSTRAINT_UNIQUE`) -> 409; trigger `RAISE(ABORT, ...)` (`SQLITE_CONSTRAINT_TRIGGER`) -> 422 with the trigger's message; foreign key / check -> 400.
+- Time: stored and transmitted as UTC (`YYYY-MM-DD HH:MM:SS`); displayed in `Asia/Kolkata` by the frontend. Never use browser local time for scheduling. Money: integer `_paise`, never floats. Display as Indian rupees (en-IN).
 - Passwords hashed with bcrypt. JWT in httpOnly, sameSite cookie. Never log secrets, tokens or full ID numbers. Uploaded documents: store files outside the web root; save only the path in `file_url`.
 - Frontend: TanStack Query for server data, one `api.js` per feature, loading and error states on every screen, mobile-first layouts, accessible forms (labels, keyboard use). Instructor and learner screens must be usable one-handed on a phone.
 - Environment: copy `server/.env.example` to `server/.env`. Never commit `.env`.
@@ -240,10 +205,10 @@ Each task is done only when it has: working backend, working frontend screen, te
 
 ### Phase 0: Foundation (Member A, then merged before others start)
 - **A0.1** Create the repo structure in section 6, `.gitignore`, `README`, CODEOWNERS (ask for GitHub usernames), PR template, ESLint/Prettier, Vitest.
-- **A0.2** Port the schema to MySQL (section 3), with DB tests, `db/migrate.js`, and migration 001. Verify on the local MySQL server.
-- **A0.3** Backend skeleton: `app.js` with module auto-loading, `db.js` pool (UTC), error handler, auth + `requireRole` middleware, `/api/v1/health`. Empty module folders with `index.js` and `public.js` stubs for every contract in section 7. `shared/notify.js` stub.
+- **A0.2** Apply the SQLite schema (`schema.sql` -> `db/migrations/001_schema.sql`, `002_seed.sql`) with `db/migrate.js` and DB tests (`db/tests/db-rules.test.js`).
+- **A0.3** Backend skeleton: `app.js` with module auto-loading, `db.js` SQLite connection (WAL + `PRAGMA foreign_keys = ON`), error handler, auth + `requireRole` middleware, `/api/v1/health`. Empty module folders with `index.js` and `public.js` stubs for every contract in section 7. `shared/notify.js` stub.
 - **A0.4** Frontend skeleton: Vite + React + Tailwind, router that auto-collects `features/*/routes.jsx`, layout with role-based sidebar built from each `nav.js`, `AuthContext`, `ProtectedRoute`, shared `http.js`, formatting helpers. Empty `features/*` folders with placeholder `routes.jsx`/`nav.js` so every member's work appears in the menu automatically.
-- **A0.5** Seed an owner user and sample data script (`db/mysql/003_dev_data.sql`: a few instructors, vehicles, learners) for local testing only.
+- **A0.5** Seed an owner user and sample data script (`db/migrations/004_dev_data.sql`: a few instructors, vehicles, learners) for local testing only.
 
 ### Member A: Core, people, licence
 1. **Auth and users**: login/logout, roles, owner creates staff accounts, phone or email login, password reset (stub the delivery).
