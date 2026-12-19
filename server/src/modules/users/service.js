@@ -25,7 +25,7 @@ export function getUser(id) {
   return user;
 }
 
-export function createUser({ role, fullName, phone = null, email = null, password, actorId = null }) {
+export function createUser({ role, fullName, idNumber = null, phone = null, email = null, password, actorId = null }) {
   if (!email && !phone) {
     throw badRequest('Either email or phone is required');
   }
@@ -33,6 +33,7 @@ export function createUser({ role, fullName, phone = null, email = null, passwor
   const user = repo.insertUser({
     role,
     fullName,
+    idNumber: idNumber || null,
     phone: phone || null,
     email: email || null,
     passwordHash,
@@ -44,7 +45,13 @@ export function createUser({ role, fullName, phone = null, email = null, passwor
     action: 'user.created',
     entityType: 'user',
     entityId: user.id,
-    changes: { role: user.role, full_name: user.full_name, email: user.email, phone: user.phone },
+    changes: {
+      role: user.role,
+      full_name: user.full_name,
+      id_number: user.id_number,
+      email: user.email,
+      phone: user.phone,
+    },
   });
 
   return user;
@@ -73,6 +80,43 @@ export function updateUser(id, fields, actorId = null) {
   });
 
   return updated;
+}
+
+export function deleteUser(id, actorId = null) {
+  const userId = Number(id);
+  const existing = repo.getUserById(userId);
+  if (!existing) throw notFound('User not found');
+  if (actorId && userId === Number(actorId)) {
+    throw badRequest('You cannot delete your own account');
+  }
+
+  const deleted = repo.softDeleteUser(userId);
+  recordAudit({
+    actorId,
+    action: 'user.deleted',
+    entityType: 'user',
+    entityId: userId,
+    changes: { full_name: existing.full_name, id_number: existing.id_number, deleted_at: deleted.deleted_at },
+  });
+
+  return deleted;
+}
+
+export function restoreUser(id, actorId = null) {
+  const userId = Number(id);
+  const existing = repo.getUserById(userId);
+  if (!existing) throw notFound('User not found');
+
+  const restored = repo.restoreUser(userId);
+  recordAudit({
+    actorId,
+    action: 'user.restored',
+    entityType: 'user',
+    entityId: userId,
+    changes: { full_name: existing.full_name, id_number: existing.id_number, deleted_at: null },
+  });
+
+  return restored;
 }
 
 export function listInstructors(query) {

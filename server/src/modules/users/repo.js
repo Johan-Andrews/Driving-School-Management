@@ -1,7 +1,7 @@
 import { getDb } from '../../config/db.js';
 import { utcNowSql } from '../../shared/time.js';
 
-const SAFE_COLUMNS = 'id, role, full_name, email, phone, is_active, last_login_at, created_at, updated_at';
+const SAFE_COLUMNS = 'id, role, full_name, id_number, email, phone, is_active, deleted_at, last_login_at, created_at, updated_at';
 
 export function listUsers({ role, q, isActive, limit = 50, offset = 0 }) {
   const db = getDb();
@@ -17,9 +17,9 @@ export function listUsers({ role, q, isActive, limit = 50, offset = 0 }) {
     params.push(isActive ? 1 : 0);
   }
   if (q) {
-    where.push('(full_name LIKE ? OR email LIKE ? OR phone LIKE ?)');
+    where.push("(full_name LIKE ? OR COALESCE(id_number, '') LIKE ? OR email LIKE ? OR phone LIKE ?)");
     const like = `%${q}%`;
-    params.push(like, like, like);
+    params.push(like, like, like, like);
   }
 
   const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
@@ -35,15 +35,15 @@ export function getUserById(id) {
   return getDb().prepare(`SELECT ${SAFE_COLUMNS} FROM users WHERE id = ?`).get(id);
 }
 
-export function insertUser({ role, fullName, email = null, phone = null, passwordHash = null, isActive = 1 }) {
+export function insertUser({ role, fullName, idNumber = null, email = null, phone = null, passwordHash = null, isActive = 1 }) {
   const db = getDb();
   const now = utcNowSql();
   const info = db
     .prepare(
-      `INSERT INTO users (role, full_name, email, phone, password_hash, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO users (role, full_name, id_number, email, phone, password_hash, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .run(role, fullName, email || null, phone || null, passwordHash, isActive ? 1 : 0, now, now);
+    .run(role, fullName, idNumber || null, email || null, phone || null, passwordHash, isActive ? 1 : 0, now, now);
   return getUserById(info.lastInsertRowid);
 }
 
@@ -55,6 +55,7 @@ export function updateUser(id, fields) {
   const map = {
     role: 'role',
     fullName: 'full_name',
+    idNumber: 'id_number',
     email: 'email',
     phone: 'phone',
     isActive: 'is_active',
@@ -65,7 +66,7 @@ export function updateUser(id, fields) {
     if (fields[key] !== undefined) {
       sets.push(`${col} = ?`);
       if (key === 'isActive') params.push(fields[key] ? 1 : 0);
-      else if (key === 'email' || key === 'phone') params.push(fields[key] || null);
+      else if (key === 'email' || key === 'phone' || key === 'idNumber') params.push(fields[key] || null);
       else params.push(fields[key]);
     }
   }
@@ -75,6 +76,20 @@ export function updateUser(id, fields) {
   sets.push('updated_at = ?');
   params.push(utcNowSql(), id);
   db.prepare(`UPDATE users SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+  return getUserById(id);
+}
+
+export function softDeleteUser(id) {
+  const db = getDb();
+  const now = utcNowSql();
+  db.prepare('UPDATE users SET deleted_at = ?, is_active = 0, updated_at = ? WHERE id = ?').run(now, now, id);
+  return getUserById(id);
+}
+
+export function restoreUser(id) {
+  const db = getDb();
+  const now = utcNowSql();
+  db.prepare('UPDATE users SET deleted_at = NULL, is_active = 1, updated_at = ? WHERE id = ?').run(now, id);
   return getUserById(id);
 }
 
