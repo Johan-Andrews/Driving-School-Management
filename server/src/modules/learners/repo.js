@@ -549,11 +549,14 @@ export function getInstructorDashboardData(userId) {
   if (!instructor) {
     return {
       instructor: null,
-      counts: { today_lessons: 0, upcoming_lessons: 0, month_lessons: 0, month_hours: 0 },
+      counts: { today_lessons: 0, upcoming_lessons: 0, month_lessons: 0, month_hours: 0, active_learners: 0, licence_alerts: 0 },
       todayLessons: [],
       upcomingLessons: [],
       shifts: [],
       recentLearners: [],
+      lessonBreakdown: [],
+      vehicleBreakdown: [],
+      skillAverages: [],
     };
   }
 
@@ -604,7 +607,7 @@ export function getInstructorDashboardData(userId) {
 
   const recentLearners = db
     .prepare(
-      `SELECT DISTINCT le.id, le.learner_code, le.full_name, le.phone, le.status
+      `SELECT DISTINCT le.id, le.learner_code, le.full_name, le.phone, le.status, le.area
        FROM lessons l
        JOIN learners le ON le.id = l.learner_id
        WHERE l.instructor_id = ?
@@ -613,6 +616,42 @@ export function getInstructorDashboardData(userId) {
     )
     .all(instructor.id);
 
+  const lessonBreakdown = db
+    .prepare(
+      `SELECT status, COUNT(*) AS count
+       FROM lessons
+       WHERE instructor_id = ?
+       GROUP BY status
+       ORDER BY count DESC`
+    )
+    .all(instructor.id);
+
+  const vehicleBreakdown = db
+    .prepare(
+      `SELECT COALESCE(v.vehicle_type, l.kind) AS category, COUNT(*) AS count
+       FROM lessons l
+       LEFT JOIN vehicles v ON v.id = l.vehicle_id
+       WHERE l.instructor_id = ?
+       GROUP BY category
+       ORDER BY count DESC`
+    )
+    .all(instructor.id);
+
+  const skillAverages = db
+    .prepare(
+      `SELECT sk.name AS skill_name, ROUND(AVG(s.rating), 1) AS avg_rating, COUNT(*) AS assessments
+       FROM lesson_skill_scores s
+       JOIN lessons l ON l.id = s.lesson_id
+       JOIN skills sk ON sk.id = s.skill_id
+       WHERE l.instructor_id = ?
+       GROUP BY s.skill_id
+       ORDER BY avg_rating DESC, assessments DESC
+       LIMIT 6`
+    )
+    .all(instructor.id);
+
+  const licenceAlertsCount = db.prepare('SELECT COUNT(*) AS cnt FROM v_licence_alerts').get().cnt;
+
   return {
     instructor,
     counts: {
@@ -620,11 +659,16 @@ export function getInstructorDashboardData(userId) {
       upcoming_lessons: upcomingLessons.length,
       month_lessons: monthStats.month_lessons,
       month_hours: monthStats.month_hours,
+      active_learners: recentLearners.length,
+      licence_alerts: licenceAlertsCount,
     },
     todayLessons,
     upcomingLessons,
     shifts,
     recentLearners,
+    lessonBreakdown,
+    vehicleBreakdown,
+    skillAverages,
   };
 }
 
