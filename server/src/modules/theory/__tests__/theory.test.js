@@ -62,5 +62,38 @@ describe('Theory & Public Enquiry API', () => {
     expect(submitRes.status).toBe(200);
     expect(submitRes.body.data.attempt.submitted_at).toBeTruthy();
     expect(submitRes.body.data.review.length).toBe(5);
+
+    const mineRes = await agent.get('/api/v1/theory/attempts/mine');
+    expect(mineRes.status).toBe(200);
+    expect(mineRes.body.data.readiness.attempts_considered).toBeGreaterThanOrEqual(3);
+  });
+
+  it('allows staff to create/toggle questions and view readiness roster', async () => {
+    const agent = request.agent(app);
+    await agent.post('/api/v1/auth/login').send({ identifier: 'owner@firstgear.in', password: 'FirstGear@123' });
+
+    const createRes = await agent.post('/api/v1/theory/questions').send({
+      category: 'safety',
+      language: 'en',
+      body: 'What should you do when an ambulance approaches with siren on?',
+      explanation: 'Pull over safely to the left and give way.',
+      options: [
+        { body: 'Give way safely to the left', isCorrect: true },
+        { body: 'Speed up ahead of it', isCorrect: false },
+        { body: 'Stop in the middle lane', isCorrect: false },
+        { body: 'Honk back', isCorrect: false },
+      ],
+    });
+    expect(createRes.status).toBe(201);
+
+    const toggleRes = await agent
+      .patch(`/api/v1/theory/questions/${createRes.body.data.id}`)
+      .send({ isActive: false });
+    expect(toggleRes.status).toBe(200);
+    expect(toggleRes.body.data.is_active).toBe(0);
+
+    const rosterRes = await agent.get('/api/v1/theory/readiness');
+    expect(rosterRes.status).toBe(200);
+    expect(rosterRes.body.data.length).toBeGreaterThanOrEqual(2);
   });
 });

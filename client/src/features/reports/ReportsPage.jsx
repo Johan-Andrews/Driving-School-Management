@@ -5,7 +5,8 @@ import { createReportShare, fetchReportShares, fetchReportSummary } from './api.
 import { formatDateIST, formatRupees } from '../../shared/utils/format.js';
 
 export function ReportContent({ data }) {
-  const { kpis, incomeByCourse, outstanding, vehicleReliability, passRate, enquiryFunnel, instructorHours } = data;
+  const { kpis, incomeByCourse, outstanding, vehicleCosts = [], vehicleReliability, passRate, enquiryFunnel, instructorHours } = data;
+  const maxIncome = Math.max(1, ...incomeByCourse.map((r) => r.income_ex_gst_paise || 0));
 
   return (
     <div className="space-y-6">
@@ -38,27 +39,25 @@ export function ReportContent({ data }) {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
           <h3 className="text-base font-bold text-slate-900">Income by Course (Ex-GST + GST)</h3>
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b text-xs uppercase text-slate-400">
-                <tr>
-                  <th className="py-2">Month</th>
-                  <th className="py-2">Course</th>
-                  <th className="py-2">Ex-GST</th>
-                  <th className="py-2">GST</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {incomeByCourse.map((r, i) => (
-                  <tr key={i}>
-                    <td className="py-2">{r.month}</td>
-                    <td className="py-2 font-medium">{r.course_name || r.item_type}</td>
-                    <td className="py-2">{formatRupees(r.income_ex_gst_paise)}</td>
-                    <td className="py-2 text-slate-500">{formatRupees(r.gst_collected_paise)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-3 space-y-2.5">
+            {incomeByCourse.map((r, i) => {
+              const pct = Math.round(((r.income_ex_gst_paise || 0) / maxIncome) * 100);
+              return (
+                <div key={i} className="text-xs">
+                  <div className="flex justify-between font-medium text-slate-700">
+                    <span>
+                      {r.course_name || r.item_type} ({r.month})
+                    </span>
+                    <span>
+                      {formatRupees(r.income_ex_gst_paise)} + {formatRupees(r.gst_collected_paise)} GST
+                    </span>
+                  </div>
+                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-full rounded-full bg-indigo-600" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
 
@@ -97,10 +96,10 @@ export function ReportContent({ data }) {
         </div>
       </div>
 
-      {/* Fleet Reliability + Instructor Hours + Funnel */}
+      {/* Fleet Running Costs & Reliability + Instructor Hours + Funnel */}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="text-base font-bold text-slate-900">Fleet Reliability</h3>
+          <h3 className="text-base font-bold text-slate-900">Fleet Costs &amp; Reliability</h3>
           <div className="mt-3 space-y-2 text-sm">
             {vehicleReliability.map((v) => (
               <div key={v.vehicle_id} className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -108,6 +107,14 @@ export function ReportContent({ data }) {
                 <span className="text-xs text-slate-500">
                   {v.breakdowns_total} breakdowns • {formatRupees(v.repair_cost_total_paise)}
                 </span>
+              </div>
+            ))}
+            {vehicleCosts.slice(0, 5).map((vc, i) => (
+              <div key={i} className="flex items-center justify-between text-xs text-slate-600">
+                <span>
+                  {vc.fleet_no} ({vc.category})
+                </span>
+                <span className="font-semibold">{formatRupees(vc.amount_paise)}</span>
               </div>
             ))}
           </div>
@@ -216,8 +223,35 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {/* Date Filter */}
+      {/* Date Filter & Presets */}
       <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            { label: 'All Time', days: null },
+            { label: 'Today', days: 0 },
+            { label: 'This Week', days: 7 },
+            { label: 'This Month', days: 30 },
+          ].map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              onClick={() => {
+                if (preset.days === null) {
+                  setFrom('');
+                  setTo('');
+                } else {
+                  const end = new Date().toISOString().slice(0, 10);
+                  const start = new Date(Date.now() - preset.days * 86400 * 1000).toISOString().slice(0, 10);
+                  setFrom(start);
+                  setTo(end);
+                }
+              }}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
         <div>
           <label className="block text-xs font-medium text-slate-600">From</label>
           <input

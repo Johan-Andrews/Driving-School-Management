@@ -88,15 +88,42 @@ export function runAllReminderJobs() {
     if (r.inserted) queued += 1;
   }
 
+  // 5. Enquiry follow-up reminders (for open enquiries due within 24h)
+  const staff = db.prepare("SELECT id FROM users WHERE role IN ('office_staff','owner') ORDER BY id LIMIT 1").get();
+  if (staff) {
+    const followUps = db
+      .prepare(
+        `SELECT e.id, e.assigned_to, e.next_follow_up_at, l.full_name, l.phone
+         FROM enquiries e
+         JOIN learners l ON l.id = e.learner_id
+         WHERE e.status NOT IN ('converted','lost')
+           AND e.next_follow_up_at IS NOT NULL
+           AND e.next_follow_up_at <= datetime('now', '+24 hours')`
+      )
+      .all();
+
+    for (const f of followUps) {
+      const r = enqueueNotification({
+        templateCode: 'enquiry_followup',
+        channel: 'email',
+        userId: f.assigned_to || staff.id,
+        entityType: 'enquiry',
+        entityId: f.id,
+        payload: { name: f.full_name, phone: f.phone, due: f.next_follow_up_at },
+      });
+      if (r.inserted) queued += 1;
+    }
+  }
+
   return { queued, checkedAt: new Date().toISOString() };
 }
 
 export function startScheduledJobs() {
   // Run every 15 minutes
-  cron.schedule('*/15 * * * *', () => {
+  cron.schedule('*/15 * * * *', async () => {
     try {
       runAllReminderJobs();
-      dispatchQueuedNotifications();
+      await dispatchQueuedNotifications();
     } catch (err) {
       console.error('[jobs] cron error:', err);
     }
