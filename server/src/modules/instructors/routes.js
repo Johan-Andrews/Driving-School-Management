@@ -14,7 +14,7 @@ import * as ctrl from './controller.js';
 
 export const router = Router();
 
-router.get('/', requireAuth, requireRole('owner', 'office_staff', 'instructor', 'learner', 'guardian'), ctrl.listInstructors);
+router.get('/', requireAuth, requireRole('owner', 'office_staff', 'instructor', 'guardian'), ctrl.listInstructors);
 router.get('/unlinked-users', requireAuth, requireRole('owner', 'office_staff'), ctrl.getUnlinkedUsers);
 router.get('/time-off', requireAuth, requireRole('owner', 'office_staff', 'instructor'), ctrl.listTimeOff);
 router.patch('/time-off/:timeOffId', requireAuth, requireRole('owner', 'office_staff'), validate(updateTimeOffStatusSchema), ctrl.updateTimeOffStatus);

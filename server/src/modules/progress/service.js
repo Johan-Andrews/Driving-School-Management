@@ -1,7 +1,7 @@
 import { badRequest, forbidden, notFound } from '../../shared/errors.js';
 import * as repo from './repo.js';
 
-const STAFF_ROLES = ['owner', 'office_staff', 'instructor'];
+const STAFF_ROLES = ['owner', 'instructor'];
 
 export function listSkills(query) {
   return repo.listSkills({
