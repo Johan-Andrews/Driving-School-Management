@@ -115,3 +115,22 @@ export function createInstructorAccount({ fullName, email = null, phone = null, 
     note: 'Instructor login created. Add vehicle certifications and shifts via Member B\'s instructors module.',
   };
 }
+
+export function deleteInstructorAccount(userId, actorId = null) {
+  const id = Number(userId);
+  const existing = repo.getUserById(id);
+  if (!existing || existing.role !== 'instructor') {
+    throw notFound('Instructor not found');
+  }
+
+  const result = repo.deleteOrDeactivateInstructor(id);
+  recordAudit({
+    actorId,
+    action: result.deleted ? 'instructor.deleted' : 'instructor.deactivated',
+    entityType: 'user',
+    entityId: id,
+    changes: { full_name: existing.full_name, ...result },
+  });
+
+  return result;
+}

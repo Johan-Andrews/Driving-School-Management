@@ -19,6 +19,7 @@ router.use(requireAuth);
 router.get('/instructors', requireRole('owner', 'office_staff'), validate(listInstructorsSchema, 'query'), ctrl.listInstructors);
 router.post('/instructors', requireRole('owner', 'office_staff'), validate(createInstructorSchema), ctrl.createInstructor);
 router.get('/instructors/:id', requireRole('owner', 'office_staff'), ctrl.getInstructorDetail);
+router.delete('/instructors/:id', requireRole('owner'), ctrl.deleteInstructor);
 
 // General user management (including creating office_staff / owner): OWNER ONLY
 router.use(requireRole('owner'));

@@ -204,3 +204,26 @@ export function getInstructorDetailByUserId(userId) {
     learners,
   };
 }
+
+export function deleteOrDeactivateInstructor(userId) {
+  const db = getDb();
+  try {
+    const info = db.prepare("DELETE FROM users WHERE id = ? AND role = 'instructor'").run(userId);
+    if (info.changes > 0) {
+      return { user_id: userId, deleted: true, deactivated: false };
+    }
+  } catch (err) {
+    const msg = String(err?.message || '');
+    const isFk =
+      err?.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ||
+      err?.errcode === 787 ||
+      msg.includes('FOREIGN KEY constraint failed');
+    if (!isFk) throw err;
+  }
+
+  db.prepare("UPDATE users SET is_active = 0, updated_at = ? WHERE id = ? AND role = 'instructor'").run(
+    utcNowSql(),
+    userId
+  );
+  return { user_id: userId, deleted: false, deactivated: true };
+}

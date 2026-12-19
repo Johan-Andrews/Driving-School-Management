@@ -403,6 +403,20 @@ describe('Member A modules: auth, users, learners, enquiries, enrollments, licen
 
     const learnerAgent = await loginAs(app, 'aarav@example.com');
     expect((await learnerAgent.get('/api/v1/users/instructors')).status).toBe(403);
+
+    // Owner can delete an unlinked instructor (hard delete) and deactivate a linked one
+    const newInstId = staffAddsInst.body.data.user.id;
+    expect((await office.delete(`/api/v1/users/instructors/${newInstId}`)).status).toBe(403);
+    const delUnlinked = await owner.delete(`/api/v1/users/instructors/${newInstId}`);
+    expect(delUnlinked.status).toBe(200);
+    expect(delUnlinked.body.data.deleted).toBe(true);
+
+    const delLinked = await owner.delete('/api/v1/users/instructors/3');
+    expect(delLinked.status).toBe(200);
+    expect(delLinked.body.data.deactivated).toBe(true);
+
+    const activeList = await owner.get('/api/v1/users/instructors?isActive=true');
+    expect(activeList.body.data.some((i) => i.user_id === 3)).toBe(false);
   });
 
   it('allows any logged-in user to view and update their own basic profile', async () => {

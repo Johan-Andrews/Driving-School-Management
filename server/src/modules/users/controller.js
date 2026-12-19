@@ -58,3 +58,11 @@ export function createInstructor(req, res, next) {
     next(err);
   }
 }
+
+export function deleteInstructor(req, res, next) {
+  try {
+    return ok(res, service.deleteInstructorAccount(req.params.id, req.user.id));
+  } catch (err) {
+    next(err);
+  }
+}

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus } from 'lucide-react';
-import { createInstructor, fetchInstructors } from './api.js';
+import { Plus, Trash2 } from 'lucide-react';
+import { useAuth } from '../../app/auth/AuthContext.jsx';
+import { createInstructor, deleteInstructor, fetchInstructors } from './api.js';
 import {
   Badge,
   Button,
@@ -25,6 +26,7 @@ const EMPTY_FORM = {
 };
 
 export function InstructorsPage() {
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [searchParams] = useSearchParams();
   const [showCreate, setShowCreate] = useState(searchParams.get('add') === '1');
@@ -34,7 +36,20 @@ export function InstructorsPage() {
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['instructors'],
-    queryFn: () => fetchInstructors({ pageSize: 100 }),
+    queryFn: () => fetchInstructors({ isActive: true, pageSize: 100 }),
+  });
+
+  const deleteMut = useMutation({
+    mutationFn: deleteInstructor,
+    onSuccess: (res) => {
+      qc.invalidateQueries({ queryKey: ['instructors'] });
+      qc.invalidateQueries({ queryKey: ['users'] });
+      setNotice(
+        res?.deactivated
+          ? 'Instructor deactivated (historical lessons/records preserved).'
+          : 'Instructor deleted.'
+      );
+    },
   });
 
   const createMut = useMutation({
@@ -139,7 +154,7 @@ export function InstructorsPage() {
         </div>
       )}
 
-      <ErrorBanner error={error} />
+      <ErrorBanner error={error || deleteMut.error} />
       {isLoading ? (
         <LoadingSpinner />
       ) : rows.length === 0 ? (
@@ -160,11 +175,28 @@ export function InstructorsPage() {
           rowKey={(inst) => inst.user_id}
           pageSize={8}
           searchPlaceholder="Search name, phone, code, vehicle..."
-          actionsHeader="Details"
+          actionsHeader="Actions"
           renderActions={(inst) => (
-            <Link to={`/instructors/${inst.user_id}`} className="text-xs font-semibold text-[#C81035] hover:underline">
-              View details
-            </Link>
+            <div className="flex items-center justify-end gap-3">
+              <Link to={`/instructors/${inst.user_id}`} className="text-xs font-semibold text-[#C81035] hover:underline">
+                View details
+              </Link>
+              {user?.role === 'owner' && (
+                <button
+                  type="button"
+                  disabled={deleteMut.isPending}
+                  onClick={() => {
+                    if (window.confirm(`Delete instructor ${inst.full_name}?`)) {
+                      deleteMut.mutate(inst.user_id);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700 hover:underline disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </button>
+              )}
+            </div>
           )}
         />
       )}

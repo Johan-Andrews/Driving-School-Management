@@ -23,3 +23,4 @@ export function fetchInstructors(params = {}) {
 
 export const fetchInstructorDetail = (userId) => apiFetch(`/users/instructors/${userId}`);
 export const createInstructor = (payload) => apiFetch('/users/instructors', { method: 'POST', body: payload });
+export const deleteInstructor = (userId) => apiFetch(`/users/instructors/${userId}`, { method: 'DELETE' });
