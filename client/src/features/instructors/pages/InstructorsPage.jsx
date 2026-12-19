@@ -490,55 +490,57 @@ export function InstructorsPage() {
                   <CalendarOff className="h-4 w-4 text-[#C81035]" /> Leave & Sick Days
                 </div>
 
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    timeOffMut.mutate();
-                  }}
-                  className="grid gap-2 sm:grid-cols-5"
-                >
-                  <select
-                    value={leaveForm.kind}
-                    onChange={(e) => setLeaveForm((f) => ({ ...f, kind: e.target.value }))}
-                    className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
+                {user?.role !== 'owner' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      timeOffMut.mutate();
+                    }}
+                    className="grid gap-2 sm:grid-cols-5"
                   >
-                    <option value="leave">Leave</option>
-                    <option value="sick">Sick</option>
-                    <option value="training">Training</option>
-                    <option value="other">Other</option>
-                  </select>
-                  <input
-                    type="date"
-                    value={leaveForm.date}
-                    onChange={(e) => setLeaveForm((f) => ({ ...f, date: e.target.value }))}
-                    className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
-                  />
-                  <input
-                    type="time"
-                    value={leaveForm.startTime}
-                    onChange={(e) => setLeaveForm((f) => ({ ...f, startTime: e.target.value }))}
-                    className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
-                  />
-                  <input
-                    type="time"
-                    value={leaveForm.endTime}
-                    onChange={(e) => setLeaveForm((f) => ({ ...f, endTime: e.target.value }))}
-                    className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    disabled={timeOffMut.isPending}
-                    className="rounded-lg bg-[#171717] px-3 py-2 text-sm font-medium text-white hover:bg-[#A30C2A]"
-                  >
-                    Submit
-                  </button>
-                  <input
-                    placeholder="Reason (optional)"
-                    value={leaveForm.reason}
-                    onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))}
-                    className="rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm sm:col-span-5"
-                  />
-                </form>
+                    <select
+                      value={leaveForm.kind}
+                      onChange={(e) => setLeaveForm((f) => ({ ...f, kind: e.target.value }))}
+                      className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
+                    >
+                      <option value="leave">Leave</option>
+                      <option value="sick">Sick</option>
+                      <option value="training">Training</option>
+                      <option value="other">Other</option>
+                    </select>
+                    <input
+                      type="date"
+                      value={leaveForm.date}
+                      onChange={(e) => setLeaveForm((f) => ({ ...f, date: e.target.value }))}
+                      className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
+                    />
+                    <input
+                      type="time"
+                      value={leaveForm.startTime}
+                      onChange={(e) => setLeaveForm((f) => ({ ...f, startTime: e.target.value }))}
+                      className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
+                    />
+                    <input
+                      type="time"
+                      value={leaveForm.endTime}
+                      onChange={(e) => setLeaveForm((f) => ({ ...f, endTime: e.target.value }))}
+                      className="rounded-lg border border-[#E6DCD7] px-2.5 py-2 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      disabled={timeOffMut.isPending}
+                      className="rounded-lg bg-[#171717] px-3 py-2 text-sm font-medium text-white hover:bg-[#A30C2A]"
+                    >
+                      Submit
+                    </button>
+                    <input
+                      placeholder="Reason (optional)"
+                      value={leaveForm.reason}
+                      onChange={(e) => setLeaveForm((f) => ({ ...f, reason: e.target.value }))}
+                      className="rounded-lg border border-[#E6DCD7] px-3 py-2 text-sm sm:col-span-5"
+                    />
+                  </form>
+                )}
 
                 <div className="divide-y divide-[#F5ECE8]">
                   {(timeOffQ.data || []).map((t) => (
@@ -563,24 +565,26 @@ export function InstructorsPage() {
                           {t.status}
                         </span>
                         {isAdmin && t.status === 'pending' && (
-                          <>
+                          <div className="flex items-center gap-1.5">
                             <button
                               type="button"
+                              disabled={decideTimeOffMut.isPending}
                               onClick={() => decideTimeOffMut.mutate({ id: t.id, status: 'approved' })}
-                              className="text-[#1D6F42] hover:text-[#155734]"
-                              aria-label="Approve"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#B7E4C7] bg-[#E9F7EF] px-2.5 py-1 text-xs font-semibold text-[#1D6F42] transition hover:bg-[#D5F0DF] disabled:opacity-50"
+                              aria-label="Accept"
                             >
-                              <CheckCircle2 className="h-4 w-4" />
+                              <CheckCircle2 className="h-3.5 w-3.5" /> Accept
                             </button>
                             <button
                               type="button"
+                              disabled={decideTimeOffMut.isPending}
                               onClick={() => decideTimeOffMut.mutate({ id: t.id, status: 'rejected' })}
-                              className="text-[#C81035] hover:text-[#A30C2A]"
+                              className="inline-flex items-center gap-1 rounded-full border border-[#F3C5CE] bg-[#FDE8EC] px-2.5 py-1 text-xs font-semibold text-[#A30C2A] transition hover:bg-[#F5CBB8]/60 disabled:opacity-50"
                               aria-label="Reject"
                             >
-                              <XCircle className="h-4 w-4" />
+                              <XCircle className="h-3.5 w-3.5" /> Reject
                             </button>
-                          </>
+                          </div>
                         )}
                       </div>
                     </div>

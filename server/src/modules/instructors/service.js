@@ -120,7 +120,7 @@ export function createTimeOff(instructorId, body, user) {
       throw forbidden('Instructors can only request time off for themselves');
     }
   }
-  const status = user.role === 'instructor' && body.kind === 'leave' ? 'pending' : body.status;
+  const status = user.role === 'instructor' && (body.kind === 'leave' || body.kind === 'sick') ? 'pending' : body.status;
   return repo.insertTimeOff({
     instructorId,
     kind: body.kind,
