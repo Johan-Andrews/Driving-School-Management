@@ -1,4 +1,4 @@
-export async function apiFetch(path, options = {}) {
+export async function apiFetchRaw(path, options = {}) {
   const res = await fetch(`/api/v1${path}`, {
     credentials: 'include',
     headers: {
@@ -15,7 +15,13 @@ export async function apiFetch(path, options = {}) {
     const err = new Error(msg);
     err.status = res.status;
     err.code = json?.error?.code;
+    err.details = json?.error?.details;
     throw err;
   }
+  return json;
+}
+
+export async function apiFetch(path, options = {}) {
+  const json = await apiFetchRaw(path, options);
   return json?.data;
 }

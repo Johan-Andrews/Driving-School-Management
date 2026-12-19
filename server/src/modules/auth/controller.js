@@ -1,0 +1,49 @@
+import { ok } from '../../shared/respond.js';
+import * as service from './service.js';
+
+export function login(req, res, next) {
+  try {
+    const { user, token } = service.login(req.body);
+    res.cookie('fg_token', token, {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+    return ok(res, { user });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function logout(_req, res) {
+  res.clearCookie('fg_token');
+  return ok(res, { loggedOut: true });
+}
+
+export function me(req, res) {
+  return ok(res, { user: req.user });
+}
+
+export function forgotPassword(req, res, next) {
+  try {
+    return ok(res, service.requestPasswordReset(req.body));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function resetPassword(req, res, next) {
+  try {
+    return ok(res, service.resetPassword(req.body));
+  } catch (err) {
+    next(err);
+  }
+}
+
+export function changePassword(req, res, next) {
+  try {
+    return ok(res, service.changePassword(req.user.id, req.body));
+  } catch (err) {
+    next(err);
+  }
+}
