@@ -25,8 +25,12 @@ router.post('/vehicles', requireAuth, requireRole('owner', 'office_staff'), vali
   return created(res, service.createVehicle(req.body));
 });
 
-router.post('/vehicles/:id/incidents', requireAuth, requireRole('owner', 'office_staff', 'instructor'), validate(createIncidentSchema), (req, res) => {
-  return created(res, service.reportIncident(Number(req.params.id), req.body, req.user));
+router.post('/vehicles/:id/incidents', requireAuth, requireRole('owner', 'office_staff', 'instructor'), validate(createIncidentSchema), async (req, res, next) => {
+  try {
+    return created(res, await service.reportIncident(Number(req.params.id), req.body, req.user));
+  } catch (error) {
+    return next(error);
+  }
 });
 
 router.post('/vehicles/:vehicleId/incidents/:incidentId/resolve', requireAuth, requireRole('owner', 'office_staff'), validate(resolveIncidentSchema), (req, res) => {

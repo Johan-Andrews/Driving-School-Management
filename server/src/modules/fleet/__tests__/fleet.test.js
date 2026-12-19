@@ -78,6 +78,22 @@ describe('Fleet API', () => {
     expect(paid.status).toBe(200);
   });
 
+  it('reassigns an affected lesson through the scheduling public contract', async () => {
+    const startAt = '2026-12-25 03:30:00';
+    db.prepare(`
+      INSERT INTO lessons (id, learner_id, instructor_id, vehicle_id, kind, status, start_at, end_at)
+      VALUES (20, 1, 1, 2, 'driving', 'scheduled', ?, '2026-12-25 04:15:00')
+    `).run(startAt);
+
+    const breakdown = await agent
+      .post('/api/v1/fleet/vehicles/2/incidents')
+      .send({ kind: 'breakdown', description: 'Engine failure' });
+
+    expect(breakdown.status).toBe(201);
+    const reassigned = db.prepare('SELECT vehicle_id FROM lessons WHERE id = 20').get();
+    expect(reassigned.vehicle_id).not.toBe(2);
+  });
+
   it('lists vehicles and opens incident downtime for a breakdown', async () => {
     const vehicles = await agent.get('/api/v1/fleet/vehicles');
     expect(vehicles.status).toBe(200);

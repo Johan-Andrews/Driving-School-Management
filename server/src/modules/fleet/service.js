@@ -1,4 +1,4 @@
-import { badRequest, conflict, notFound } from '../../shared/errors.js';
+import { conflict, notFound } from '../../shared/errors.js';
 import * as repo from './repo.js';
 
 export function listVehicles() {
@@ -11,30 +11,28 @@ export function createVehicle(input) {
   return repo.createVehicle(input);
 }
 
-export function reportIncident(vehicleId, input, actor) {
+export async function reportIncident(vehicleId, input, actor) {
   if (!repo.getVehicle(vehicleId)) throw notFound('Vehicle not found');
 
   const vehicle = repo.createBreakdownIncident(vehicleId, input, actor?.id);
 
   if (input.kind === 'breakdown') {
-    // Scheduling owns reassignment and will implement this public contract.
-    import('../scheduling/public.js')
-      .then((module) => {
-        if (typeof module.reassignLessonsForVehicle === 'function') {
-          module.reassignLessonsForVehicle({
-            vehicleId,
-            from: new Date().toISOString(),
-            to: '9999-12-31T23:59:59Z',
-            reason: input.description || 'Vehicle breakdown',
-            incidentId: null,
-            actorId: actor?.id,
-          });
-        }
-      })
-      .catch(() => {});
+    const scheduling = await import('../scheduling/public.js');
+    if (typeof scheduling.reassignLessonsForVehicle !== 'function') {
+      throw new Error('Scheduling reassignment contract is unavailable');
+    }
+    scheduling.reassignLessonsForVehicle({
+      vehicleId,
+      from: vehicle.incidentStartedAt,
+      to: null,
+      reason: input.description || 'Vehicle breakdown',
+      incidentId: vehicle.incidentId,
+      actorId: actor?.id,
+    });
   }
 
-  return vehicle;
+  const { incidentId, incidentStartedAt, ...vehicleStatus } = vehicle;
+  return vehicleStatus;
 }
 
 export function createVehicleDocument(vehicleId, input, actor) {
