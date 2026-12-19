@@ -88,7 +88,7 @@ export function UsersPage() {
     });
   }
 
-  const users = data?.data || [];
+  const users = (data?.data || []).filter((u) => !u.deleted_at);
 
   const columns = [
     {
@@ -131,13 +131,10 @@ export function UsersPage() {
     {
       key: 'is_active',
       label: 'Status',
-      sortValue: (u) => (u.deleted_at ? 'Deleted' : u.is_active ? 'Active' : 'Disabled'),
-      render: (u) =>
-        u.deleted_at ? (
-          <Badge color="red">Deleted</Badge>
-        ) : (
-          <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
-        ),
+      sortValue: (u) => (u.is_active ? 'Active' : 'Disabled'),
+      render: (u) => (
+        <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
+      ),
     },
   ];
 
@@ -203,41 +200,29 @@ export function UsersPage() {
           columns={columns}
           pageSize={8}
           searchPlaceholder="Search name, ID number, email, phone, role..."
-          renderActions={(u) =>
-            u.deleted_at ? (
+          renderActions={(u) => (
+            <div className="flex items-center justify-end gap-2">
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={restoreMut.isPending}
-                onClick={() => restoreMut.mutate(u.id)}
+                onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
               >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Undo Delete
+                {u.is_active ? 'Disable' : 'Enable'}
               </Button>
-            ) : (
-              <div className="flex items-center justify-end gap-2">
+              {currentUser?.id !== u.id && (
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
+                  disabled={deleteMut.isPending}
+                  onClick={() => deleteMut.mutate(u)}
+                  className="border-[#F3C5CE] text-[#C81035] hover:bg-[#FDE8EC]"
                 >
-                  {u.is_active ? 'Disable' : 'Enable'}
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
                 </Button>
-                {currentUser?.id !== u.id && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={deleteMut.isPending}
-                    onClick={() => deleteMut.mutate(u)}
-                    className="border-[#F3C5CE] text-[#C81035] hover:bg-[#FDE8EC]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </Button>
-                )}
-              </div>
-            )
-          }
+              )}
+            </div>
+          )}
         />
       )}
 
