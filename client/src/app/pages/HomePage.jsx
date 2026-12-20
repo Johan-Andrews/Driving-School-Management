@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2, PhoneCall, ShieldCheck, Star } from 'lucide-react';
 import { apiFetch } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
-import { Badge, Button, EDriveLogo, Field, inputClass } from '../../shared/ui/index.jsx';
+import { Badge, Button, EDriveLogo, Field, Reveal, inputClass } from '../../shared/ui/index.jsx';
 import { formatRupees } from '../../shared/utils/format.js';
 
 const fetchPublicCourses = () => apiFetch('/enquiries/courses');
@@ -33,6 +33,35 @@ export function HomePage() {
     notes: '',
   });
   const [submitted, setSubmitted] = useState(null);
+  const progressRef = useRef(null);
+  const heroImgRef = useRef(null);
+
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let rafId = 0;
+    function updateScroll() {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+      if (progressRef.current) {
+        progressRef.current.style.width = `${pct}%`;
+      }
+      if (!reduced && heroImgRef.current) {
+        const y = Math.min(window.scrollY, 500);
+        heroImgRef.current.style.transform = `translate3d(0, ${Math.round(y * 0.08)}px, 0)`;
+      }
+      rafId = 0;
+    }
+    function onScroll() {
+      if (!rafId) rafId = window.requestAnimationFrame(updateScroll);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    updateScroll();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, []);
 
   const mutation = useMutation({
     mutationFn: submitPublicEnquiry,
@@ -62,6 +91,12 @@ export function HomePage() {
 
   return (
     <div className="min-h-screen bg-[#FFFFFF] text-[#171717]">
+      {/* Top Scroll Progress Bar */}
+      <div
+        ref={progressRef}
+        className="pointer-events-none fixed left-0 top-0 z-50 h-[3px] w-0 bg-gradient-to-r from-[#C81035] to-[#F4A27E] transition-[width] duration-75"
+        aria-hidden="true"
+      />
       {/* Seamless Full-Width Navbar */}
       <header className="sticky top-0 z-30 border-b border-[#F2E9E5] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8 sm:py-5">
@@ -101,7 +136,7 @@ export function HomePage() {
       {/* Open Full-Width Hero Section */}
       <section className="relative overflow-hidden bg-white">
         <div className="mx-auto max-w-7xl px-5 pb-10 pt-10 sm:px-8 sm:pt-14 lg:min-h-[540px] lg:pb-0 lg:pt-16">
-          <div className="relative z-10 max-w-md lg:pb-36">
+          <div className="edrive-stagger relative z-10 max-w-md lg:pb-36">
             <h1 className="text-4xl font-extrabold leading-[1.06] tracking-tight text-[#171717] sm:text-5xl lg:text-[64px]">
               Driving School
             </h1>
@@ -112,7 +147,7 @@ export function HomePage() {
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <a
                 href="#contact"
-                className="rounded-full bg-[#C81035] px-7 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#A30C2A] hover:shadow-md"
+                className="edrive-btn-shine rounded-full bg-[#C81035] px-7 py-3 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#A30C2A] hover:shadow-md active:scale-[0.98]"
               >
                 Get Lessons
               </a>
@@ -127,11 +162,14 @@ export function HomePage() {
             </div>
           </div>
 
-          <div className="mt-6 flex justify-end lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:mx-auto lg:max-w-7xl lg:px-8">
+          <div
+            ref={heroImgRef}
+            className="mt-6 flex justify-end will-change-transform lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:mx-auto lg:max-w-7xl lg:px-8"
+          >
             <img
               src="/edrive-hero.jpg"
               alt="E-Drive hatchback car with safety cones and steering wheel road sign"
-              className="w-full object-contain object-bottom mix-blend-multiply lg:max-h-[500px] lg:w-auto lg:max-w-[90%]"
+              className="edrive-float-gentle w-full object-contain object-bottom mix-blend-multiply lg:max-h-[500px] lg:w-auto lg:max-w-[90%]"
             />
           </div>
         </div>
@@ -139,7 +177,7 @@ export function HomePage() {
 
       {/* How It Works — Soft Peach Full-Bleed Band */}
       <section id="how-it-works" className="bg-[#FCE6DC]/45 py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <Reveal className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mb-10 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <Badge color="crimson">Simple 3-Step Process</Badge>
@@ -152,7 +190,7 @@ export function HomePage() {
             </span>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-3">
+          <div className="edrive-stagger grid gap-6 md:grid-cols-3">
             {[
               {
                 step: '01',
@@ -170,7 +208,7 @@ export function HomePage() {
                 desc: 'Automatic 30-day learner licence tracking, test-day school car booking, and full licence support.',
               },
             ].map((item) => (
-              <div key={item.step} className="rounded-2xl bg-white p-6 edrive-card-shadow">
+              <div key={item.step} className="edrive-card-3d rounded-2xl bg-white p-6 edrive-card-shadow">
                 <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-[#FCE6DC] text-sm font-extrabold text-[#C81035]">
                   {item.step}
                 </span>
@@ -179,12 +217,12 @@ export function HomePage() {
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* Courses & Fees — Warm Off-White Full-Bleed Band */}
       <section id="courses" className="bg-[#FFFDFC] py-16 sm:py-20">
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
+        <Reveal className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="mb-10 flex flex-wrap items-end justify-between gap-2">
             <div>
               <Badge color="peach">Our Courses</Badge>
@@ -198,11 +236,11 @@ export function HomePage() {
           {loadingCourses ? (
             <div className="py-8 text-sm text-[#666666]">Loading courses...</div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="edrive-stagger grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {courses.map((c) => (
                 <div
                   key={c.id}
-                  className="flex flex-col justify-between rounded-2xl bg-white p-6 edrive-card-shadow transition hover:-translate-y-0.5 hover:shadow-md"
+                  className="edrive-card-3d flex flex-col justify-between rounded-2xl bg-white p-6 edrive-card-shadow"
                 >
                   <div>
                     <div className="flex items-center justify-between">
@@ -243,12 +281,12 @@ export function HomePage() {
               ))}
             </div>
           )}
-        </div>
+        </Reveal>
       </section>
 
       {/* Contact / Quick Enquiry + Reviews — Soft Peach Full-Bleed Band */}
       <section id="contact" className="bg-[#FCE6DC]/40 py-16 sm:py-20">
-        <div className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-8 lg:grid-cols-5">
+        <Reveal className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-8 lg:grid-cols-5">
           <div className="rounded-3xl bg-white p-6 edrive-card-shadow sm:p-8 lg:col-span-3">
             <div className="flex items-center gap-2.5">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#FCE6DC] text-[#C81035]">
@@ -375,7 +413,7 @@ export function HomePage() {
               )}
             </div>
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* Open Full-Width Footer */}

@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { LogOut, Menu, User, X } from 'lucide-react';
+import { ArrowUp, Home, LogOut, Menu, Plus, Search, User, X } from 'lucide-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '../api/http.js';
 import { useAuth } from '../auth/AuthContext.jsx';
@@ -32,6 +32,63 @@ export function AppLayout() {
   const [form, setForm] = useState({ fullName: '', email: '', phone: '', area: '', pickupAddress: '' });
   const [profileError, setProfileError] = useState('');
   const [profileSuccess, setProfileSuccess] = useState('');
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const [globalQuery, setGlobalQuery] = useState('');
+  const [fabOpen, setFabOpen] = useState(false);
+  const progressRef = useRef(null);
+  const searchWrapRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    function updateBar() {
+      const doc = document.documentElement;
+      const max = doc.scrollHeight - doc.clientHeight;
+      const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+      if (progressRef.current) {
+        progressRef.current.style.width = `${pct}%`;
+      }
+      rafId = 0;
+    }
+    function onScroll() {
+      if (!rafId) rafId = window.requestAnimationFrame(updateBar);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    updateBar();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [location.pathname]);
+
+  useEffect(() => {
+    if (globalSearchOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [globalSearchOpen]);
+
+  useEffect(() => {
+    function onKeyDown(e) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setGlobalSearchOpen(true);
+      } else if (e.key === 'Escape') {
+        setGlobalSearchOpen(false);
+        setFabOpen(false);
+      }
+    }
+    function onClickOutside(e) {
+      if (searchWrapRef.current && !searchWrapRef.current.contains(e.target)) {
+        setGlobalSearchOpen(false);
+      }
+    }
+    window.addEventListener('keydown', onKeyDown);
+    document.addEventListener('mousedown', onClickOutside);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('mousedown', onClickOutside);
+    };
+  }, []);
 
   const isAuthScreen = location.pathname === '/login' || location.pathname === '/register';
 
@@ -124,7 +181,7 @@ export function AppLayout() {
     return (
       <div className="relative flex min-h-screen flex-col items-center justify-center px-4 py-10">
         <DecorativeBackdrop />
-        <div className="w-full max-w-5xl rounded-[28px] bg-white edrive-hero-shadow">
+        <div className="edrive-modal-pop w-full max-w-5xl rounded-[28px] bg-white edrive-hero-shadow">
           <div className="flex items-center justify-between px-6 py-5 sm:px-10">
             <Link to="/">
               <EDriveLogo size="lg" />
@@ -155,7 +212,7 @@ export function AppLayout() {
               </Link>
             </div>
           </div>
-          <div className="px-6 pb-10 pt-2 sm:px-10 sm:pb-12">
+          <div key={location.pathname} className="edrive-route-enter px-6 pb-10 pt-2 sm:px-10 sm:pb-12">
             <Outlet />
           </div>
         </div>
@@ -166,6 +223,12 @@ export function AppLayout() {
   // Main authenticated / app layout
   return (
     <div className="min-h-screen bg-[#FFFDFC] text-[#171717]">
+      {/* Top Scroll Progress Bar */}
+      <div
+        ref={progressRef}
+        className="pointer-events-none fixed left-0 top-0 z-50 h-[3px] w-0 bg-gradient-to-r from-[#C81035] to-[#F4A27E] transition-[width] duration-75"
+        aria-hidden="true"
+      />
       <header className="sticky top-0 z-30 border-b border-[#F2E9E5] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
@@ -190,6 +253,114 @@ export function AppLayout() {
           <div className="flex items-center gap-2.5 sm:gap-3">
             {user ? (
               <>
+                {/* Animated Expanding Pill Search (All Dashboards) */}
+                <div ref={searchWrapRef} className="relative">
+                  <div
+                    className={`edrive-search-pill flex h-10 items-center overflow-hidden rounded-full border bg-white ${
+                      globalSearchOpen || globalQuery
+                        ? 'w-52 border-[#C81035]/40 pr-2.5 shadow-md ring-2 ring-[#C81035]/10 sm:w-72'
+                        : 'w-10 border-[#E8DAD4] shadow-sm hover:border-[#C81035] hover:shadow-md'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setGlobalSearchOpen((v) => !v)}
+                      className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-[#666666] transition-transform duration-200 hover:scale-110 hover:text-[#C81035]"
+                      aria-label="Search dashboard"
+                      title="Search pages (Ctrl+K)"
+                    >
+                      <Search className="h-4 w-4" />
+                    </button>
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={globalQuery}
+                      onChange={(e) => setGlobalQuery(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          const q = globalQuery.trim().toLowerCase();
+                          const first = visibleNav.find((item) =>
+                            item.label.toLowerCase().includes(q)
+                          );
+                          if (first) {
+                            navigate(first.path);
+                            setGlobalSearchOpen(false);
+                            setGlobalQuery('');
+                          }
+                        }
+                      }}
+                      placeholder="Search pages..."
+                      tabIndex={globalSearchOpen ? 0 : -1}
+                      className={`w-full bg-transparent text-sm text-[#171717] placeholder:text-[#999999] focus:outline-none transition-opacity duration-200 ${
+                        globalSearchOpen ? 'opacity-100 pl-1 pr-5' : 'pointer-events-none w-0 opacity-0'
+                      }`}
+                    />
+                    {globalQuery && globalSearchOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setGlobalQuery('')}
+                        className="cursor-pointer rounded-full p-0.5 text-[#888888] transition hover:bg-[#FCE6DC] hover:text-[#C81035]"
+                        aria-label="Clear dashboard search"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  {globalSearchOpen && (
+                    <div className="edrive-modal-pop absolute right-0 top-12 z-50 w-64 overflow-hidden rounded-2xl border border-[#F2E9E5] bg-white p-1.5 edrive-hero-shadow sm:w-72">
+                      <div className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#888888]">
+                        Quick Navigate
+                      </div>
+                      <div className="max-h-64 overflow-y-auto">
+                        {visibleNav
+                          .filter((item) =>
+                            !globalQuery.trim() ||
+                            item.label.toLowerCase().includes(globalQuery.trim().toLowerCase())
+                          )
+                          .map((item) => (
+                            <button
+                              key={item.path}
+                              type="button"
+                              onClick={() => {
+                                navigate(item.path);
+                                setGlobalSearchOpen(false);
+                                setGlobalQuery('');
+                              }}
+                              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-[#171717] transition hover:bg-[#FCE6DC]/60 hover:text-[#C81035]"
+                            >
+                              {item.icon && <item.icon className="h-4 w-4 shrink-0 text-[#C81035]" />}
+                              <span>{item.label}</span>
+                            </button>
+                          ))}
+                        {(!globalQuery.trim() || 'my profile'.includes(globalQuery.trim().toLowerCase())) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setGlobalSearchOpen(false);
+                              setGlobalQuery('');
+                              openProfileModal();
+                            }}
+                            className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-semibold text-[#171717] transition hover:bg-[#FCE6DC]/60 hover:text-[#C81035]"
+                          >
+                            <User className="h-4 w-4 shrink-0 text-[#C81035]" />
+                            <span>My Profile</span>
+                          </button>
+                        )}
+                        {visibleNav.filter((item) =>
+                          item.label.toLowerCase().includes(globalQuery.trim().toLowerCase())
+                        ).length === 0 &&
+                          globalQuery.trim() &&
+                          !'my profile'.includes(globalQuery.trim().toLowerCase()) && (
+                            <div className="px-3 py-3 text-center text-xs text-[#666666]">
+                              No matching dashboard pages
+                            </div>
+                          )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
                 <button
                   type="button"
                   onClick={openProfileModal}
@@ -251,14 +422,14 @@ export function AppLayout() {
                   end={item.path === '/'}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-semibold transition ${
+                    `group flex items-center gap-2.5 rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${
                       isActive
                         ? 'bg-[#C81035] text-white shadow-sm'
-                        : 'text-[#666666] hover:bg-[#FCE6DC]/70 hover:text-[#171717]'
+                        : 'text-[#666666] hover:translate-x-1 hover:bg-[#FCE6DC]/70 hover:text-[#171717]'
                     }`
                   }
                 >
-                  {item.icon ? <item.icon className="h-4 w-4 shrink-0" /> : null}
+                  {item.icon ? <item.icon className="h-4 w-4 shrink-0 transition-transform duration-200 group-hover:scale-110" /> : null}
                   <span>{item.label}</span>
                 </NavLink>
               ))}
@@ -266,7 +437,7 @@ export function AppLayout() {
           </aside>
         )}
 
-        <main className="min-w-0 flex-1">
+        <main key={location.pathname} className="edrive-route-enter min-w-0 flex-1">
           <Outlet />
         </main>
       </div>
@@ -393,6 +564,97 @@ export function AppLayout() {
           </form>
         )}
       </Modal>
+
+      {/* Vertical Floating Quick-Action Toolbar (All Dashboards) */}
+      {user && (
+        <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2.5">
+          {fabOpen && (
+            <div className="flex flex-col items-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                  setFabOpen(false);
+                }}
+                style={{ animationDelay: '90ms' }}
+                className="edrive-fab-item group flex cursor-pointer items-center gap-2"
+                aria-label="Scroll to top"
+              >
+                <span className="rounded-full bg-[#171717] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+                  Top
+                </span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DAD4] bg-white text-[#171717] shadow-md transition hover:scale-110 hover:border-[#C81035] hover:text-[#C81035]">
+                  <ArrowUp className="h-4 w-4" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  openProfileModal();
+                }}
+                style={{ animationDelay: '60ms' }}
+                className="edrive-fab-item group flex cursor-pointer items-center gap-2"
+                aria-label="Open profile"
+              >
+                <span className="rounded-full bg-[#171717] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+                  Profile
+                </span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DAD4] bg-white text-[#171717] shadow-md transition hover:scale-110 hover:border-[#C81035] hover:text-[#C81035]">
+                  <User className="h-4 w-4" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  setGlobalSearchOpen(true);
+                }}
+                style={{ animationDelay: '30ms' }}
+                className="edrive-fab-item group flex cursor-pointer items-center gap-2"
+                aria-label="Quick search"
+              >
+                <span className="rounded-full bg-[#171717] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+                  Search
+                </span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DAD4] bg-white text-[#171717] shadow-md transition hover:scale-110 hover:border-[#C81035] hover:text-[#C81035]">
+                  <Search className="h-4 w-4" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setFabOpen(false);
+                  navigate('/dashboard');
+                }}
+                style={{ animationDelay: '0ms' }}
+                className="edrive-fab-item group flex cursor-pointer items-center gap-2"
+                aria-label="Dashboard home"
+              >
+                <span className="rounded-full bg-[#171717] px-2.5 py-1 text-xs font-semibold text-white opacity-0 shadow-sm transition-opacity duration-150 group-hover:opacity-100">
+                  Dashboard
+                </span>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full border border-[#E8DAD4] bg-white text-[#171717] shadow-md transition hover:scale-110 hover:border-[#C81035] hover:text-[#C81035]">
+                  <Home className="h-4 w-4" />
+                </span>
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            onClick={() => setFabOpen((v) => !v)}
+            className="flex h-12 w-12 cursor-pointer items-center justify-center rounded-full bg-[#C81035] text-white edrive-hero-shadow transition-all duration-200 hover:scale-110 hover:bg-[#A30C2A] active:scale-95"
+            aria-label={fabOpen ? 'Close quick toolbar' : 'Open quick toolbar'}
+            title="Quick Actions"
+          >
+            <Plus className={`h-5 w-5 transition-transform duration-300 ${fabOpen ? 'rotate-45' : 'rotate-0'}`} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

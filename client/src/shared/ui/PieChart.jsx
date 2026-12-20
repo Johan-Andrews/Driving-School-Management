@@ -64,19 +64,20 @@ export function PieChart({ data = [], centerLabel = 'Total', emptyText = 'No dat
               fill={slices[0].color}
               onMouseEnter={() => setHovered(0)}
               onMouseLeave={() => setHovered(null)}
-              className="cursor-pointer transition-opacity"
+              className="edrive-pie-segment cursor-pointer transition-opacity"
             />
           ) : (
             slices.map((s) => (
               <path
                 key={s.label}
-                d={describeArc(80, 80, hovered === s.idx ? 74 : 70, s.startAngle, s.endAngle)}
+                d={describeArc(80, 80, hovered === s.idx ? 75 : 70, s.startAngle, s.endAngle)}
                 fill={s.color}
                 stroke="#FFFFFF"
                 strokeWidth="2"
+                style={{ animationDelay: `${s.idx * 80}ms` }}
                 onMouseEnter={() => setHovered(s.idx)}
                 onMouseLeave={() => setHovered(null)}
-                className="cursor-pointer transition-all duration-150"
+                className="edrive-pie-segment cursor-pointer transition-all duration-150"
               />
             ))
           )}
