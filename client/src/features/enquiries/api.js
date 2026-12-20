@@ -1,6 +1,7 @@
 import { apiFetch, apiFetchRaw } from '../../app/api/http.js';
 
 export const fetchCourses = () => apiFetch('/enquiries/courses');
+export const fetchEnquiryStats = () => apiFetch('/enquiries/stats');
 
 export function fetchEnquiries(params = {}) {
   const qs = new URLSearchParams();

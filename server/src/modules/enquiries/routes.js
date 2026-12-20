@@ -19,6 +19,7 @@ router.post('/public', validate(publicEnquirySchema), ctrl.submitPublicEnquiry);
 
 // Staff endpoints
 router.use(requireAuth, requireRole('owner', 'office_staff'));
+router.get('/stats', ctrl.getStats);
 router.get('/', validate(listEnquiriesSchema, 'query'), ctrl.listEnquiries);
 router.post('/', validate(publicEnquirySchema), ctrl.createStaffEnquiry);
 router.get('/:id', ctrl.getEnquiry);

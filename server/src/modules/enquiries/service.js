@@ -8,6 +8,10 @@ export function listActiveCourses() {
   return repo.listActiveCourses();
 }
 
+export function getStats() {
+  return repo.getEnquiryStats();
+}
+
 export function listEnquiries(query) {
   const page = Number(query.page || 1);
   const pageSize = Math.min(Number(query.pageSize || 25), 100);
