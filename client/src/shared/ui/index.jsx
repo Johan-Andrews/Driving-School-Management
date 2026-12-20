@@ -173,6 +173,9 @@ const BUTTON_STYLES = {
     'bg-[#171717] text-white hover:bg-[#A30C2A] disabled:opacity-50',
   ghost:
     'text-[#666666] hover:bg-[#FCE6DC]/60 hover:text-[#171717] disabled:opacity-50',
+  /* From Uiverse.io by nikk7007 - https://uiverse.io/nikk7007/nasty-wasp-56
+     MIT License, Copyright (c) nikk7007 (Nikolas) */
+  skew: 'uiverse-skew-btn disabled:opacity-50',
 };
 
 export function Button({
@@ -191,9 +194,13 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-semibold transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-[#C81035]/30 focus:ring-offset-1 ${
-        BUTTON_STYLES[variant] || BUTTON_STYLES.primary
-      } ${sizes[size] || sizes.md} ${className}`}
+      className={
+        variant === 'skew'
+          ? `${BUTTON_STYLES.skew} ${className}`
+          : `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full font-semibold transition-all duration-150 hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.96] focus:outline-none focus:ring-2 focus:ring-[#C81035]/30 focus:ring-offset-1 ${
+              BUTTON_STYLES[variant] || BUTTON_STYLES.primary
+            } ${sizes[size] || sizes.md} ${className}`
+      }
       {...props}
     >
       {children}
