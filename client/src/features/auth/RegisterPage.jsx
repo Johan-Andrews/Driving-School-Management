@@ -170,7 +170,7 @@ export function RegisterPage() {
       <div className="edrive-slide-in-right hidden items-center justify-center lg:col-span-6 lg:flex">
         <img
           src="/edrive-hero.jpg"
-          alt="E-Drive Driving School illustration"
+          alt="FirstGear Driving School illustration"
           className="edrive-float-gentle w-full max-w-lg object-contain mix-blend-multiply"
         />
       </div>

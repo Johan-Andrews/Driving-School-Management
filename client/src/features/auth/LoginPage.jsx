@@ -10,7 +10,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -68,7 +68,7 @@ export function LoginPage() {
       <div className="edrive-slide-in-left mx-auto w-full max-w-md lg:col-span-5">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#171717]">Sign in</h1>
         <p className="mt-2 text-sm text-[#666666]">
-          Access your E-Drive dashboard using your email or phone number.
+          Access your FirstGear dashboard using your email or phone number.
         </p>
 
         {error && (
@@ -208,7 +208,7 @@ export function LoginPage() {
       <div className="edrive-slide-in-right hidden items-center justify-center lg:col-span-7 lg:flex">
         <img
           src="/edrive-hero.jpg"
-          alt="E-Drive Driving School illustration"
+          alt="FirstGear Driving School illustration"
           className="edrive-float-gentle w-full max-w-xl object-contain mix-blend-multiply"
         />
       </div>

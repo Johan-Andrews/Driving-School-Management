@@ -168,7 +168,7 @@ export function HomePage() {
           >
             <img
               src="/edrive-hero.jpg"
-              alt="E-Drive hatchback car with safety cones and steering wheel road sign"
+              alt="FirstGear hatchback car with safety cones and steering wheel road sign"
               className="edrive-float-gentle w-full object-contain object-bottom mix-blend-multiply lg:max-h-[500px] lg:w-auto lg:max-w-[90%]"
             />
           </div>
@@ -428,7 +428,7 @@ export function HomePage() {
               Terms and Condition
             </a>
           </div>
-          <span className="text-[#888888]">E-Drive Driving School Management</span>
+          <span className="text-[#888888]">FirstGear Driving School Management</span>
         </div>
       </footer>
     </div>

@@ -726,7 +726,7 @@ function LearnerParentDashboard({ user, data }) {
       {learners.length === 0 ? (
         <EmptyState
           title="No learner profile linked"
-          description="Please contact the E-Drive office to link your learner profile."
+          description="Please contact the FirstGear office to link your learner profile."
         />
       ) : (
         learners.map(({ learner, enrollments, upcomingLessons, recentNotes, licence, balance, readiness }) => (

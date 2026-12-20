@@ -11,9 +11,8 @@ export function EDriveLogo({ size = 'md', className = '' }) {
   };
   return (
     <span className={`inline-flex items-center tracking-tight text-[#171717] ${sizes[size] || sizes.md} ${className}`}>
-      <span className="font-extrabold">E</span>
-      <span className="mx-0.5 font-extrabold text-[#C81035]">-</span>
-      <span className="font-medium">Drive</span>
+      <span className="font-extrabold">First</span>
+      <span className="font-extrabold text-[#C81035]">Gear</span>
     </span>
   );
 }
