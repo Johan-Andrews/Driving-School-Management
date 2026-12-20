@@ -28,4 +28,3 @@ router.get('/:id', ctrl.getUser);
 router.post('/', validate(createUserSchema), ctrl.createUser);
 router.patch('/:id', validate(updateUserSchema), ctrl.updateUser);
 router.delete('/:id', ctrl.deleteUser);
-router.post('/:id/restore', ctrl.restoreUser);

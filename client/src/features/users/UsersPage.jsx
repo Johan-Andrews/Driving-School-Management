@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Plus, RotateCcw, Trash2 } from 'lucide-react';
+import { Eye, Plus, Trash2 } from 'lucide-react';
 import { useAuth } from '../../app/auth/AuthContext.jsx';
-import { createUser, deleteUser, fetchUsers, restoreUser, updateUser } from './api.js';
+import { createUser, deleteUser, fetchUser, fetchUsers } from './api.js';
 import {
   Badge,
   Button,
@@ -36,11 +36,17 @@ export function UsersPage() {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [formError, setFormError] = useState('');
-  const [lastDeleted, setLastDeleted] = useState(null);
+  const [viewUserId, setViewUserId] = useState(null);
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['users', { roleFilter }],
     queryFn: () => fetchUsers({ role: roleFilter, pageSize: 100 }),
+  });
+
+  const detailQ = useQuery({
+    queryKey: ['user-detail', viewUserId],
+    queryFn: () => fetchUser(viewUserId),
+    enabled: viewUserId !== null,
   });
 
   const createMut = useMutation({
@@ -54,24 +60,11 @@ export function UsersPage() {
     onError: (err) => setFormError(err.message),
   });
 
-  const toggleActiveMut = useMutation({
-    mutationFn: ({ id, isActive }) => updateUser(id, { isActive }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['users'] }),
-  });
-
   const deleteMut = useMutation({
-    mutationFn: (u) => deleteUser(u.id),
-    onSuccess: (_res, u) => {
-      qc.invalidateQueries({ queryKey: ['users'] });
-      setLastDeleted({ id: u.id, fullName: u.full_name });
-    },
-  });
-
-  const restoreMut = useMutation({
-    mutationFn: (id) => restoreUser(id),
+    mutationFn: (id) => deleteUser(id),
     onSuccess: (_res, id) => {
       qc.invalidateQueries({ queryKey: ['users'] });
-      if (lastDeleted?.id === id) setLastDeleted(null);
+      if (viewUserId === id) setViewUserId(null);
     },
   });
 
@@ -131,13 +124,10 @@ export function UsersPage() {
     {
       key: 'is_active',
       label: 'Status',
-      sortValue: (u) => (u.deleted_at ? 'Deleted' : u.is_active ? 'Active' : 'Disabled'),
-      render: (u) =>
-        u.deleted_at ? (
-          <Badge color="red">Deleted</Badge>
-        ) : (
-          <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
-        ),
+      sortValue: (u) => (u.is_active ? 'Active' : 'Disabled'),
+      render: (u) => (
+        <Badge color={u.is_active ? 'emerald' : 'red'}>{u.is_active ? 'Active' : 'Disabled'}</Badge>
+      ),
     },
   ];
 
@@ -165,34 +155,7 @@ export function UsersPage() {
         </select>
       </Card>
 
-      {lastDeleted && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#F3C5CE] bg-[#FDE8EC] px-4 py-3 text-sm text-[#A30C2A]">
-          <span>
-            Deleted <strong>{lastDeleted.fullName}</strong>. You can undo this action.
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={restoreMut.isPending}
-              onClick={() => restoreMut.mutate(lastDeleted.id)}
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              Undo Delete
-            </Button>
-            <button
-              type="button"
-              onClick={() => setLastDeleted(null)}
-              className="px-1 text-base font-semibold leading-none text-[#A30C2A] hover:text-[#171717]"
-              aria-label="Dismiss"
-            >
-              ×
-            </button>
-          </div>
-        </div>
-      )}
-
-      <ErrorBanner error={error || toggleActiveMut.error || deleteMut.error || restoreMut.error} />
+      <ErrorBanner error={error || deleteMut.error} />
       {isLoading ? (
         <LoadingSpinner />
       ) : users.length === 0 ? (
@@ -203,43 +166,43 @@ export function UsersPage() {
           columns={columns}
           pageSize={8}
           searchPlaceholder="Search name, ID number, email, phone, role..."
-          renderActions={(u) =>
-            u.deleted_at ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={restoreMut.isPending}
-                onClick={() => restoreMut.mutate(u.id)}
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Undo Delete
+          renderActions={(u) => (
+            <div className="flex items-center justify-end gap-2">
+              <Button variant="secondary" size="sm" onClick={() => setViewUserId(u.id)}>
+                <Eye className="h-3.5 w-3.5" />
+                View Details
               </Button>
-            ) : (
-              <div className="flex items-center justify-end gap-2">
+              {currentUser?.id !== u.id && (
                 <Button
                   variant="secondary"
                   size="sm"
-                  onClick={() => toggleActiveMut.mutate({ id: u.id, isActive: !u.is_active })}
+                  disabled={deleteMut.isPending}
+                  onClick={() => deleteMut.mutate(u.id)}
+                  className="border-[#F3C5CE] text-[#C81035] hover:bg-[#FDE8EC]"
                 >
-                  {u.is_active ? 'Disable' : 'Enable'}
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
                 </Button>
-                {currentUser?.id !== u.id && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled={deleteMut.isPending}
-                    onClick={() => deleteMut.mutate(u)}
-                    className="border-[#F3C5CE] text-[#C81035] hover:bg-[#FDE8EC]"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                    Delete
-                  </Button>
-                )}
-              </div>
-            )
-          }
+              )}
+            </div>
+          )}
         />
       )}
+
+      <Modal
+        open={viewUserId !== null}
+        onClose={() => setViewUserId(null)}
+        title="User Details"
+        maxWidth="max-w-2xl"
+      >
+        {detailQ.isLoading ? (
+          <LoadingSpinner label="Loading user details..." />
+        ) : detailQ.isError ? (
+          <ErrorBanner error={detailQ.error} />
+        ) : detailQ.data ? (
+          <UserDetailsContent user={detailQ.data} onClose={() => setViewUserId(null)} />
+        ) : null}
+      </Modal>
 
       <Modal open={showCreate} onClose={() => setShowCreate(false)} title="Create User Account">
         <ErrorBanner error={formError} />
@@ -314,6 +277,124 @@ export function UsersPage() {
           </div>
         </form>
       </Modal>
+    </div>
+  );
+}
+
+function DetailItem({ label, value, mono = false }) {
+  return (
+    <div className="rounded-xl border border-[#F2E9E5] bg-[#FFFDFC] px-3.5 py-2.5">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-[#888888]">{label}</div>
+      <div className={`mt-0.5 break-words text-sm font-medium text-[#171717] ${mono ? 'font-mono text-xs' : ''}`}>
+        {value ?? '—'}
+      </div>
+    </div>
+  );
+}
+
+function UserDetailsContent({ user, onClose }) {
+  const { learner, instructor, guardian } = user;
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#F2E9E5] pb-4">
+        <div>
+          <h3 className="text-xl font-extrabold text-[#171717]">{user.full_name}</h3>
+          <p className="mt-0.5 text-xs text-[#666666]">
+            Account ID #{user.id}
+            {user.id_number ? ` · ID Number: ${user.id_number}` : ''}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge color="indigo" className="capitalize">
+            {user.role.replace('_', ' ')}
+          </Badge>
+          <Badge color={user.is_active ? 'emerald' : 'red'}>
+            {user.is_active ? 'Active' : 'Disabled'}
+          </Badge>
+        </div>
+      </div>
+
+      <div>
+        <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#C81035]">Account Information</h4>
+        <div className="grid gap-2.5 sm:grid-cols-2">
+          <DetailItem label="Full Name" value={user.full_name} />
+          <DetailItem label="ID Number" value={user.id_number || '—'} mono />
+          <DetailItem label="Email" value={user.email || '—'} />
+          <DetailItem label="Phone" value={user.phone || '—'} />
+          <DetailItem label="Role" value={user.role.replace('_', ' ')} />
+          <DetailItem label="Account Status" value={user.is_active ? 'Active' : 'Disabled'} />
+          <DetailItem label="Last Login (IST)" value={user.last_login_at ? formatDateIST(user.last_login_at) : 'Never'} />
+          <DetailItem label="Created At (IST)" value={formatDateIST(user.created_at)} />
+          <DetailItem label="Updated At (IST)" value={formatDateIST(user.updated_at)} />
+        </div>
+      </div>
+
+      {learner && (
+        <div>
+          <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#C81035]">Learner Profile</h4>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <DetailItem label="Learner Code" value={learner.learner_code || '—'} mono />
+            <DetailItem label="Status" value={learner.status} />
+            <DetailItem label="Date of Birth" value={learner.date_of_birth || '—'} />
+            <DetailItem label="Gender" value={learner.gender || '—'} />
+            <DetailItem label="WhatsApp" value={learner.whatsapp_phone || '—'} />
+            <DetailItem label="Occupation" value={learner.occupation || '—'} />
+            <DetailItem label="Vehicle Preference" value={learner.wants_vehicle || '—'} />
+            <DetailItem label="Has Learner Licence" value={learner.has_learner_licence ? 'Yes' : 'No'} />
+            <DetailItem label="Prefers Woman Instructor" value={learner.prefers_female_instructor ? 'Yes' : 'No'} />
+            <DetailItem label="Area / City" value={[learner.area, learner.city, learner.pincode].filter(Boolean).join(', ') || '—'} />
+            <DetailItem label="Address" value={learner.address_line || '—'} />
+            <DetailItem label="Pick-up Address" value={learner.pickup_address || '—'} />
+            <DetailItem label="Emergency Contact" value={learner.emergency_contact_name || '—'} />
+            <DetailItem label="Emergency Phone" value={learner.emergency_contact_phone || '—'} />
+            {learner.preferred_slot_note && <DetailItem label="Preferred Slot Note" value={learner.preferred_slot_note} />}
+            {learner.notes && <DetailItem label="Notes" value={learner.notes} />}
+          </div>
+        </div>
+      )}
+
+      {instructor && (
+        <div>
+          <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#C81035]">Instructor Profile</h4>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <DetailItem label="Employee Code" value={instructor.employee_code || '—'} mono />
+            <DetailItem label="Gender" value={instructor.gender || '—'} />
+            <DetailItem label="Certified Vehicles" value={instructor.vehicle_types?.length ? instructor.vehicle_types.join(', ') : '—'} />
+            <DetailItem label="Licence Number" value={instructor.licence_number || '—'} mono />
+            <DetailItem label="Licence Expiry" value={instructor.licence_expires_on || '—'} />
+            <DetailItem label="Hired On" value={instructor.hired_on || '—'} />
+            <DetailItem label="Profile Status" value={instructor.is_active ? 'Active' : 'Inactive'} />
+          </div>
+        </div>
+      )}
+
+      {guardian && (
+        <div>
+          <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#C81035]">Guardian Profile</h4>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <DetailItem label="Guardian Name" value={guardian.full_name} />
+            <DetailItem label="Phone" value={guardian.phone || '—'} />
+            <DetailItem label="Email" value={guardian.email || '—'} />
+            <DetailItem
+              label="Linked Learners"
+              value={
+                guardian.linked_learners?.length
+                  ? guardian.linked_learners
+                      .map((l) => `${l.full_name}${l.relationship ? ` (${l.relationship})` : ''}`)
+                      .join(', ')
+                  : 'None'
+              }
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="flex justify-end border-t border-[#F2E9E5] pt-4">
+        <Button variant="secondary" onClick={onClose}>
+          Close
+        </Button>
+      </div>
     </div>
   );
 }

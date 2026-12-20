@@ -5,7 +5,7 @@ const SAFE_COLUMNS = 'id, role, full_name, id_number, email, phone, is_active, d
 
 export function listUsers({ role, q, isActive, limit = 50, offset = 0 }) {
   const db = getDb();
-  const where = [];
+  const where = ['deleted_at IS NULL'];
   const params = [];
 
   if (role) {
@@ -33,6 +33,63 @@ export function listUsers({ role, q, isActive, limit = 50, offset = 0 }) {
 
 export function getUserById(id) {
   return getDb().prepare(`SELECT ${SAFE_COLUMNS} FROM users WHERE id = ?`).get(id);
+}
+
+export function getUserDetailsById(id) {
+  const db = getDb();
+  const user = getUserById(id);
+  if (!user) return null;
+
+  const learner = db
+    .prepare(
+      `SELECT id, learner_code, status, date_of_birth, gender, phone, whatsapp_phone, email,
+              occupation, address_line, area, city, pincode, pickup_address, wants_vehicle,
+              has_learner_licence, prefers_female_instructor, preferred_slot_note,
+              emergency_contact_name, emergency_contact_phone, notes
+       FROM learners
+       WHERE user_id = ?`
+    )
+    .get(id);
+
+  let instructor = db
+    .prepare(
+      `SELECT id, employee_code, gender, licence_number, licence_expires_on, hired_on, is_active
+       FROM instructors
+       WHERE user_id = ?`
+    )
+    .get(id);
+
+  if (instructor) {
+    const vehicleTypes = db
+      .prepare('SELECT vehicle_type FROM instructor_vehicle_types WHERE instructor_id = ? ORDER BY vehicle_type ASC')
+      .all(instructor.id)
+      .map((r) => r.vehicle_type);
+    instructor = { ...instructor, vehicle_types: vehicleTypes };
+  }
+
+  let guardian = db
+    .prepare('SELECT id, full_name, phone, email, created_at FROM guardians WHERE user_id = ?')
+    .get(id);
+
+  if (guardian) {
+    const linkedLearners = db
+      .prepare(
+        `SELECT l.id, l.learner_code, l.full_name, lg.relationship, lg.is_payer
+         FROM learner_guardians lg
+         JOIN learners l ON l.id = lg.learner_id
+         WHERE lg.guardian_id = ?
+         ORDER BY l.full_name COLLATE NOCASE ASC`
+      )
+      .all(guardian.id);
+    guardian = { ...guardian, linked_learners: linkedLearners };
+  }
+
+  return {
+    ...user,
+    learner: learner || null,
+    instructor: instructor || null,
+    guardian: guardian || null,
+  };
 }
 
 export function insertUser({ role, fullName, idNumber = null, email = null, phone = null, passwordHash = null, isActive = 1 }) {
@@ -79,24 +136,31 @@ export function updateUser(id, fields) {
   return getUserById(id);
 }
 
-export function softDeleteUser(id) {
+export function deleteUser(id) {
   const db = getDb();
+  try {
+    const info = db.prepare('DELETE FROM users WHERE id = ?').run(id);
+    if (info.changes > 0) {
+      return { id, deleted: true, softDeleted: false };
+    }
+  } catch (err) {
+    const msg = String(err?.message || '');
+    const isFk =
+      err?.code === 'SQLITE_CONSTRAINT_FOREIGNKEY' ||
+      err?.errcode === 787 ||
+      msg.includes('FOREIGN KEY constraint failed');
+    if (!isFk) throw err;
+  }
+
   const now = utcNowSql();
   db.prepare('UPDATE users SET deleted_at = ?, is_active = 0, updated_at = ? WHERE id = ?').run(now, now, id);
-  return getUserById(id);
-}
-
-export function restoreUser(id) {
-  const db = getDb();
-  const now = utcNowSql();
-  db.prepare('UPDATE users SET deleted_at = NULL, is_active = 1, updated_at = ? WHERE id = ?').run(now, id);
-  return getUserById(id);
+  return { id, deleted: true, softDeleted: true, deleted_at: now };
 }
 
 // Read-only views over Member B's instructor/lesson tables for Owner & Office Staff
 export function listInstructors({ q, isActive, limit = 50, offset = 0 }) {
   const db = getDb();
-  const where = ["u.role = 'instructor'"];
+  const where = ["u.role = 'instructor'", 'u.deleted_at IS NULL'];
   const params = [];
 
   if (isActive !== undefined) {

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Award, Calendar, CreditCard, ShieldCheck, Star } from 'lucide-react';
+import { Award, Bell, Calendar, CreditCard, ShieldCheck, Star } from 'lucide-react';
 import { apiFetch } from '../../app/api/http.js';
+import { fetchUnreadCount } from '../notifications/api.js';
 import { payInvoiceNow } from '../billing/api.js';
 import { formatDateIST, formatRupees, formatShortDate } from '../../shared/utils/format.js';
 
@@ -101,6 +102,13 @@ export function PortalPage() {
     queryKey: ['portal', 'overview'],
     queryFn: () => apiFetch('/portal/overview'),
   });
+  const unreadQ = useQuery({
+    queryKey: ['notifications', 'unread-count'],
+    queryFn: fetchUnreadCount,
+    refetchInterval: 15_000,
+    staleTime: 5_000,
+  });
+  const unreadCount = unreadQ.data?.unreadCount ?? 0;
 
   if (isLoading) return <div className="text-sm text-slate-500">Loading your portal...</div>;
   const snapshots = data?.learners || [];
@@ -131,12 +139,26 @@ export function PortalPage() {
                   {learner.area || 'Pune'} • {learner.phone}
                 </p>
               </div>
-              <Link
-                to="/theory/practice"
-                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-              >
-                Take Theory Practice Test
-              </Link>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <Link
+                  to="/notifications/inbox"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#F2E9E5] bg-white px-4 py-2 text-sm font-semibold text-[#171717] shadow-sm transition hover:border-[#C81035] hover:bg-[#FCE6DC]/40"
+                >
+                  <Bell className="h-4 w-4 text-[#C81035]" />
+                  Notifications
+                  {unreadCount > 0 && (
+                    <span className="rounded-full bg-[#C81035] px-2 py-0.5 text-xs font-bold text-white">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </Link>
+                <Link
+                  to="/theory/practice"
+                  className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+                >
+                  Take Theory Practice Test
+                </Link>
+              </div>
             </div>
 
             {pendingReviews.map((pr) => (

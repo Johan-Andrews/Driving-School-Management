@@ -16,6 +16,7 @@ import {
   inputClass,
 } from '../../shared/ui/index.jsx';
 import { formatDateIST } from '../../shared/utils/format.js';
+import { NotificationBell } from '../../features/notifications/NotificationBell.jsx';
 
 const navModules = import.meta.glob('../../features/*/nav.js', { eager: true });
 const allNavItems = Object.values(navModules).flatMap((m) => m.default || []);
@@ -190,6 +191,7 @@ export function AppLayout() {
           <div className="flex items-center gap-2.5 sm:gap-3">
             {user ? (
               <>
+                <NotificationBell />
                 <button
                   type="button"
                   onClick={openProfileModal}

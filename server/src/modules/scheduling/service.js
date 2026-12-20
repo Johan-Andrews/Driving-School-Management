@@ -1,7 +1,7 @@
 import * as billingPublic from '../billing/public.js';
 import * as learnersPublic from '../learners/public.js';
 import { getDb } from '../../config/db.js';
-import { enqueueNotification } from '../../shared/notify.js';
+import { enqueueInAppAndExternal, enqueueNotification } from '../../shared/notify.js';
 import { AppError, badRequest, conflict, forbidden, notFound } from '../../shared/errors.js';
 import { formatIST } from '../../shared/time.js';
 import {
@@ -296,6 +296,22 @@ export function bookLesson(body, user) {
       pickupLng: body.pickupLng ?? null,
       bookedBy: user.id,
     });
+
+    enqueueInAppAndExternal({
+      templateCode: 'lesson_booked',
+      externalChannel: 'whatsapp',
+      learnerId: lesson.learner_id,
+      entityType: 'lesson',
+      entityId: lesson.id,
+      actionUrl: '/scheduling/book',
+      payload: {
+        name: lesson.learner_name || learner.full_name,
+        course: lesson.course_name || lesson.kind.replace('_', ' '),
+        time: formatIST(lesson.start_at),
+        instructor: lesson.instructor_name || 'Assigned instructor',
+      },
+    });
+
     return lesson;
   } catch (err) {
     throw mapDbError(err);
@@ -401,12 +417,13 @@ export function rescheduleLesson(id, body, user) {
       changedBy: user.id,
     });
 
-    enqueueNotification({
+    enqueueInAppAndExternal({
       templateCode: 'lesson_moved',
-      channel: 'whatsapp',
+      externalChannel: 'whatsapp',
       learnerId: existing.learner_id,
       entityType: 'lesson',
       entityId: id,
+      actionUrl: '/scheduling/book',
       payload: {
         name: existing.learner_name,
         old_time: formatIST(existing.start_at),
@@ -414,6 +431,26 @@ export function rescheduleLesson(id, body, user) {
         reason: body.reason || 'Schedule updated',
       },
     });
+
+    const officeStaff = getDb()
+      .prepare("SELECT id FROM users WHERE role = 'office_staff' AND is_active = 1")
+      .all();
+    for (const s of officeStaff) {
+      enqueueNotification({
+        templateCode: 'lesson_moved',
+        channel: 'in_app',
+        userId: s.id,
+        entityType: 'lesson:staff',
+        entityId: id,
+        actionUrl: '/scheduling/board',
+        payload: {
+          name: existing.learner_name,
+          old_time: formatIST(existing.start_at),
+          new_time: formatIST(updated.start_at),
+          reason: body.reason || 'Schedule updated',
+        },
+      });
+    }
 
     return updated;
   } catch (err) {
@@ -454,6 +491,35 @@ export function cancelLesson(id, body, user) {
     reason: body.reason || (newStatus === 'cancelled_late' ? `Cancelled inside ${cancelWindowHours}h window` : 'Cancelled in time'),
     changedBy: user.id,
   });
+
+  const cancelPayload = {
+    name: existing.learner_name,
+    time: formatIST(existing.start_at),
+    reason: body.reason || (newStatus === 'cancelled_late' ? 'Late cancellation' : 'Cancelled'),
+  };
+  enqueueInAppAndExternal({
+    templateCode: 'lesson_cancelled',
+    externalChannel: 'whatsapp',
+    learnerId: existing.learner_id,
+    entityType: 'lesson',
+    entityId: id,
+    actionUrl: '/scheduling/book',
+    payload: cancelPayload,
+  });
+  const staffOnCancel = getDb()
+    .prepare("SELECT id FROM users WHERE role = 'office_staff' AND is_active = 1")
+    .all();
+  for (const s of staffOnCancel) {
+    enqueueNotification({
+      templateCode: 'lesson_cancelled',
+      channel: 'in_app',
+      userId: s.id,
+      entityType: 'lesson:staff',
+      entityId: id,
+      actionUrl: '/scheduling/board',
+      payload: cancelPayload,
+    });
+  }
 
   // Charge extra lesson if cancelled inside the late-cancel window (still counts toward course)
   let extraCharge = null;
@@ -634,12 +700,13 @@ export function reassignLessonsForVehicle({ vehicleId, from, to = null, reason =
         changedBy: actorId,
       });
 
-      enqueueNotification({
+      enqueueInAppAndExternal({
         templateCode: 'lesson_moved',
-        channel: 'whatsapp',
+        externalChannel: 'whatsapp',
         learnerId: lesson.learner_id,
         entityType: 'lesson',
         entityId: lesson.id,
+        actionUrl: '/scheduling/book',
         payload: {
           name: lesson.learner_name,
           old_time: `${formatIST(lesson.start_at)} (${brokenVehicle.fleet_no})`,
@@ -722,12 +789,13 @@ export function markInstructorSickAndReassign(instructorId, { from, to, reason =
         changedBy: user.id,
       });
 
-      enqueueNotification({
+      enqueueInAppAndExternal({
         templateCode: 'lesson_moved',
-        channel: 'whatsapp',
+        externalChannel: 'whatsapp',
         learnerId: lesson.learner_id,
         entityType: 'lesson',
         entityId: lesson.id,
+        actionUrl: '/scheduling/book',
         payload: {
           name: lesson.learner_name,
           old_time: `${formatIST(lesson.start_at)} (${sickInstructor.full_name})`,
@@ -748,6 +816,27 @@ export function markInstructorSickAndReassign(instructorId, { from, to, reason =
   });
 
   run();
+
+  const staffOnSick = db
+    .prepare("SELECT id FROM users WHERE role = 'office_staff' AND is_active = 1")
+    .all();
+  for (const s of staffOnSick) {
+    enqueueNotification({
+      templateCode: 'instructor_absence',
+      channel: 'in_app',
+      userId: s.id,
+      entityType: 'instructor_time_off',
+      entityId: timeOffId || instructorId,
+      actionUrl: '/scheduling/board',
+      payload: {
+        instructor: sickInstructor.full_name,
+        date: formatIST(from),
+        reason,
+        count: affected.length,
+      },
+    });
+  }
+
   return { instructorId, timeOffId, from, to, moved, unassigned };
 }
 

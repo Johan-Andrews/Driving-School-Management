@@ -16,7 +16,7 @@ describe('Reviews API', () => {
 
   beforeEach(async () => {
     db = openSqlite(':memory:');
-    for (const file of ['001_schema.sql', '002_seed.sql', '003_member_d_fields.sql', '004_dev_data.sql']) {
+    for (const file of ['001_schema.sql', '002_seed.sql', '003_member_d_fields.sql', '004_dev_data.sql', '007_enquiry_followup_template.sql', '008_notifications_system.sql']) {
       db.exec(fs.readFileSync(path.join(migrationsDir, file), 'utf8'));
     }
     setDbForTest(db);

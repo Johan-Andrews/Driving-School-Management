@@ -12,7 +12,7 @@ export function listUsers(req, res, next) {
 
 export function getUser(req, res, next) {
   try {
-    return ok(res, service.getUser(req.params.id));
+    return ok(res, service.getUserDetails(req.params.id));
   } catch (err) {
     next(err);
   }
@@ -37,14 +37,6 @@ export function updateUser(req, res, next) {
 export function deleteUser(req, res, next) {
   try {
     return ok(res, service.deleteUser(req.params.id, req.user.id));
-  } catch (err) {
-    next(err);
-  }
-}
-
-export function restoreUser(req, res, next) {
-  try {
-    return ok(res, service.restoreUser(req.params.id, req.user.id));
   } catch (err) {
     next(err);
   }

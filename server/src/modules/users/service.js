@@ -25,6 +25,12 @@ export function getUser(id) {
   return user;
 }
 
+export function getUserDetails(id) {
+  const user = repo.getUserDetailsById(Number(id));
+  if (!user) throw notFound('User not found');
+  return user;
+}
+
 export function createUser({ role, fullName, idNumber = null, phone = null, email = null, password, actorId = null }) {
   if (!email && !phone) {
     throw badRequest('Either email or phone is required');
@@ -90,33 +96,16 @@ export function deleteUser(id, actorId = null) {
     throw badRequest('You cannot delete your own account');
   }
 
-  const deleted = repo.softDeleteUser(userId);
+  const result = repo.deleteUser(userId);
   recordAudit({
     actorId,
     action: 'user.deleted',
     entityType: 'user',
     entityId: userId,
-    changes: { full_name: existing.full_name, id_number: existing.id_number, deleted_at: deleted.deleted_at },
+    changes: { full_name: existing.full_name, id_number: existing.id_number, ...result },
   });
 
-  return deleted;
-}
-
-export function restoreUser(id, actorId = null) {
-  const userId = Number(id);
-  const existing = repo.getUserById(userId);
-  if (!existing) throw notFound('User not found');
-
-  const restored = repo.restoreUser(userId);
-  recordAudit({
-    actorId,
-    action: 'user.restored',
-    entityType: 'user',
-    entityId: userId,
-    changes: { full_name: existing.full_name, id_number: existing.id_number, deleted_at: null },
-  });
-
-  return restored;
+  return result;
 }
 
 export function listInstructors(query) {
