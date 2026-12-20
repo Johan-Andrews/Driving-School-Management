@@ -10,7 +10,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -65,25 +65,25 @@ export function LoginPage() {
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-12">
-      <div className="mx-auto w-full max-w-md lg:col-span-5">
+      <div className="edrive-slide-in-left mx-auto w-full max-w-md lg:col-span-5">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#171717]">Sign in</h1>
         <p className="mt-2 text-sm text-[#666666]">
-          Access your E-Drive dashboard using your email or phone number.
+          Access your FirstGear dashboard using your email or phone number.
         </p>
 
         {error && (
-          <div className="mt-4 rounded-2xl border border-[#F3C5CE] bg-[#FDE8EC] px-4 py-2.5 text-sm font-medium text-[#A30C2A]">
+          <div className="edrive-shake mt-4 rounded-2xl border border-[#F3C5CE] bg-[#FDE8EC] px-4 py-2.5 text-sm font-medium text-[#A30C2A]">
             {error}
           </div>
         )}
         {info && (
-          <div className="mt-4 rounded-2xl border border-[#B7E4C7] bg-[#E9F7EF] px-4 py-2.5 text-sm font-medium text-[#1D6F42]">
+          <div className="edrive-pop-in mt-4 rounded-2xl border border-[#B7E4C7] bg-[#E9F7EF] px-4 py-2.5 text-sm font-medium text-[#1D6F42]">
             {info}
           </div>
         )}
 
         {!showReset ? (
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          <form onSubmit={handleSubmit} className="edrive-stagger mt-6 space-y-4">
             <div>
               <label className="block text-sm font-semibold text-[#171717]">Email or Phone</label>
               <input
@@ -119,7 +119,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full cursor-pointer rounded-full bg-[#C81035] py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#A30C2A] hover:shadow-md disabled:opacity-50"
+              className="edrive-btn-shine w-full cursor-pointer rounded-full bg-[#C81035] py-3 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#A30C2A] hover:shadow-md active:scale-[0.98] disabled:opacity-50"
             >
               {loading ? 'Signing in...' : 'Log in'}
             </button>
@@ -205,11 +205,11 @@ export function LoginPage() {
         )}
       </div>
 
-      <div className="hidden items-center justify-center lg:col-span-7 lg:flex">
+      <div className="edrive-slide-in-right hidden items-center justify-center lg:col-span-7 lg:flex">
         <img
           src="/edrive-hero.jpg"
-          alt="E-Drive Driving School illustration"
-          className="w-full max-w-xl object-contain mix-blend-multiply"
+          alt="FirstGear Driving School illustration"
+          className="edrive-float-gentle w-full max-w-xl object-contain mix-blend-multiply"
         />
       </div>
     </div>

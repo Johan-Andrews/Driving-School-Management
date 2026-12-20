@@ -24,6 +24,7 @@
   --edrive-text: #171717;
   --edrive-text-muted: #666666;
   --edrive-border: #efe4df;
+  --edrive-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --edrive-shadow-sm: 0 4px 18px rgba(23, 23, 23, 0.045);
   --edrive-shadow-md: 0 12px 36px rgba(200, 16, 53, 0.08), 0 4px 14px rgba(23, 23, 23, 0.05);
   --edrive-shadow-hero: 0 24px 64px rgba(200, 16, 53, 0.12), 0 8px 24px rgba(23, 23, 23, 0.07);
@@ -42,7 +43,6 @@ body {
   overflow-x: hidden;
 }
 
-/* Soft peach geometric canvas matching the E-Drive reference */
 .edrive-canvas {
   position: relative;
   background-color: var(--edrive-secondary);
@@ -59,4 +59,361 @@ body {
 
 .edrive-hero-shadow {
   box-shadow: var(--edrive-shadow-hero);
+}
+
+/* =====================================================================
+   E-Drive Motion & 3D Utilities
+   ===================================================================== */
+@keyframes edrive-fade-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes edrive-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes edrive-modal-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}
+
+@keyframes edrive-float {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0);
+  }
+}
+
+@keyframes edrive-float-slow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(35deg);
+  }
+  50% {
+    transform: translate3d(6px, -12px, 0) rotate(35deg);
+  }
+}
+
+@keyframes edrive-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes edrive-pulse-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(200, 16, 53, 0.25);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(200, 16, 53, 0);
+  }
+}
+
+@keyframes edrive-row-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes edrive-pie-in {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes edrive-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes edrive-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translate3d(24px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes edrive-pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes edrive-shake {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20%, 60% {
+    transform: translate3d(-5px, 0, 0);
+  }
+  40%, 80% {
+    transform: translate3d(5px, 0, 0);
+  }
+}
+
+@keyframes edrive-float-gentle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+.edrive-fade-up {
+  animation: edrive-fade-up 0.45s var(--edrive-ease) both;
+}
+
+.edrive-route-enter {
+  animation: edrive-fade-up 0.32s var(--edrive-ease) both;
+}
+
+.edrive-modal-backdrop {
+  animation: edrive-fade-in 0.2s ease-out both;
+}
+
+.edrive-modal-pop {
+  animation: edrive-modal-pop 0.26s var(--edrive-ease) both;
+}
+
+.edrive-float {
+  animation: edrive-float 6s ease-in-out infinite;
+}
+
+.edrive-float-slow {
+  animation: edrive-float-slow 9s ease-in-out infinite;
+}
+
+.edrive-pulse-glow {
+  animation: edrive-pulse-glow 2.4s ease-in-out infinite;
+}
+
+.edrive-shimmer {
+  background: linear-gradient(90deg, #fce6dc 25%, #fffdfc 50%, #fce6dc 75%);
+  background-size: 200% 100%;
+  animation: edrive-shimmer 1.6s linear infinite;
+}
+
+.edrive-row-in {
+  animation: edrive-row-in 0.3s var(--edrive-ease) both;
+}
+
+.edrive-pie-segment {
+  transform-origin: 80px 80px;
+  animation: edrive-pie-in 0.55s var(--edrive-ease) both;
+}
+
+.edrive-slide-in-left {
+  animation: edrive-slide-in-left 0.5s var(--edrive-ease) both;
+}
+
+.edrive-slide-in-right {
+  animation: edrive-slide-in-right 0.5s var(--edrive-ease) both;
+}
+
+.edrive-pop-in {
+  animation: edrive-pop-in 0.42s var(--edrive-ease) both;
+}
+
+.edrive-shake {
+  animation: edrive-shake 0.36s ease-in-out both;
+}
+
+.edrive-float-gentle {
+  animation: edrive-float-gentle 5s ease-in-out infinite;
+}
+
+/* Sweeping diagonal sheen on primary buttons */
+.edrive-btn-shine {
+  position: relative;
+  overflow: hidden;
+}
+
+.edrive-btn-shine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 60%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.28) 50%, transparent 100%);
+  transform: skewX(-20deg);
+  transition: left 0.55s var(--edrive-ease);
+  pointer-events: none;
+}
+
+.edrive-btn-shine:hover::after {
+  left: 160%;
+}
+
+/* Expanding Pill Search Animation (Jitter-inspired) */
+.edrive-search-pill {
+  transition: width 0.36s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.25s var(--edrive-ease),
+    border-color 0.25s var(--edrive-ease),
+    background-color 0.25s var(--edrive-ease);
+}
+
+/* Vertical Floating Toolbar Spring Pop-out */
+@keyframes edrive-fab-pop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.65);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(0, -3px, 0) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.edrive-fab-item {
+  animation: edrive-fab-pop 0.32s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.edrive-hover-lift {
+  transition: transform 0.22s var(--edrive-ease), box-shadow 0.22s var(--edrive-ease), border-color 0.22s var(--edrive-ease);
+}
+
+.edrive-hover-lift:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: var(--edrive-shadow-md);
+}
+
+/* 3D Perspective & Card Lift */
+.edrive-perspective {
+  perspective: 1000px;
+}
+
+.edrive-preserve-3d {
+  transform-style: preserve-3d;
+}
+
+.edrive-card-3d {
+  transition: transform 0.28s var(--edrive-ease), box-shadow 0.28s var(--edrive-ease);
+  will-change: transform;
+}
+
+.edrive-card-3d:hover {
+  transform: translate3d(0, -3px, 0);
+  box-shadow: var(--edrive-shadow-md);
+}
+
+/* Scroll-Reveal */
+.edrive-reveal {
+  opacity: 0;
+  transform: translate3d(0, 22px, 0);
+  transition: opacity 0.6s var(--edrive-ease), transform 0.6s var(--edrive-ease);
+}
+
+.edrive-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+/* Staggered children inside .edrive-stagger */
+.edrive-stagger > * {
+  opacity: 0;
+  animation: edrive-fade-up 0.45s var(--edrive-ease) both;
+}
+.edrive-stagger > *:nth-child(1) { animation-delay: 40ms; }
+.edrive-stagger > *:nth-child(2) { animation-delay: 90ms; }
+.edrive-stagger > *:nth-child(3) { animation-delay: 140ms; }
+.edrive-stagger > *:nth-child(4) { animation-delay: 190ms; }
+.edrive-stagger > *:nth-child(5) { animation-delay: 240ms; }
+.edrive-stagger > *:nth-child(6) { animation-delay: 290ms; }
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .edrive-fade-up,
+  .edrive-route-enter,
+  .edrive-modal-backdrop,
+  .edrive-modal-pop,
+  .edrive-float,
+  .edrive-float-slow,
+  .edrive-pulse-glow,
+  .edrive-shimmer,
+  .edrive-row-in,
+  .edrive-pie-segment,
+  .edrive-slide-in-left,
+  .edrive-slide-in-right,
+  .edrive-pop-in,
+  .edrive-shake,
+  .edrive-float-gentle,
+  .edrive-fab-item,
+  .edrive-stagger > * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .edrive-btn-shine::after {
+    display: none !important;
+  }
+  .edrive-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .edrive-card-3d,
+  .edrive-card-3d:hover {
+    transform: none !important;
+    transition: none !important;
+  }
 }

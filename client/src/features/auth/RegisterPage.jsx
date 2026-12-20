@@ -50,7 +50,7 @@ export function RegisterPage() {
 
   return (
     <div className="grid items-center gap-8 lg:grid-cols-12">
-      <div className="mx-auto w-full max-w-md lg:col-span-6">
+      <div className="edrive-slide-in-left mx-auto w-full max-w-md lg:col-span-6">
         <h1 className="text-3xl font-extrabold tracking-tight text-[#171717]">Create Account</h1>
         <p className="mt-2 text-sm text-[#666666]">
           Learner self-registration to track lessons, practice tests, fees, and licence status.
@@ -65,12 +65,12 @@ export function RegisterPage() {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-2xl border border-[#F3C5CE] bg-[#FDE8EC] px-4 py-2.5 text-sm font-medium text-[#A30C2A]">
+          <div className="edrive-shake mt-4 rounded-2xl border border-[#F3C5CE] bg-[#FDE8EC] px-4 py-2.5 text-sm font-medium text-[#A30C2A]">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form onSubmit={handleSubmit} className="edrive-stagger mt-5 space-y-4">
           <div>
             <label className="block text-sm font-semibold text-[#171717]">
               Full Name <span className="text-[#C81035]">*</span>
@@ -153,7 +153,7 @@ export function RegisterPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full cursor-pointer rounded-full bg-[#C81035] py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#A30C2A] hover:shadow-md disabled:opacity-50"
+            className="edrive-btn-shine w-full cursor-pointer rounded-full bg-[#C81035] py-3 text-sm font-semibold text-white shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#A30C2A] hover:shadow-md active:scale-[0.98] disabled:opacity-50"
           >
             {loading ? 'Creating account...' : 'Create Learner Account'}
           </button>
@@ -167,11 +167,11 @@ export function RegisterPage() {
         </form>
       </div>
 
-      <div className="hidden items-center justify-center lg:col-span-6 lg:flex">
+      <div className="edrive-slide-in-right hidden items-center justify-center lg:col-span-6 lg:flex">
         <img
           src="/edrive-hero.jpg"
-          alt="E-Drive Driving School illustration"
-          className="w-full max-w-lg object-contain mix-blend-multiply"
+          alt="FirstGear Driving School illustration"
+          className="edrive-float-gentle w-full max-w-lg object-contain mix-blend-multiply"
         />
       </div>
     </div>
