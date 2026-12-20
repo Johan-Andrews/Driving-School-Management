@@ -1,8 +1,60 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { CheckCircle2, PhoneCall, ShieldCheck, Star } from 'lucide-react';
 import { fetchPublicCourses, fetchPublicReviews, submitPublicEnquiry } from './api.js';
 import { formatRupees } from '../../shared/utils/format.js';
+
+function LandingTiltCourseCard({ children, className = '', delay = 0 }) {
+  const ref = useRef(null);
+  const [style, setStyle] = useState({});
+  const [visible, setVisible] = useState(false);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setVisible(true);
+      return;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setVisible(true);
+          obs.disconnect();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
+
+  function onMove(e) {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const rx = (0.5 - (e.clientY - r.top) / r.height) * 14;
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 14;
+    setStyle({
+      transform: `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg) translateY(-6px)`,
+    });
+  }
+
+  return (
+    <div
+      ref={ref}
+      onMouseMove={onMove}
+      onMouseLeave={() =>
+        setStyle({ transform: 'perspective(900px) rotateX(0deg) rotateY(0deg) translateY(0px)' })
+      }
+      style={{
+        ...style,
+        transitionDelay: `${visible ? delay : 0}ms`,
+      }}
+      className={`landing-tilt-card ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'} ${className}`}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function LandingPage() {
   const { data: courses = [], isLoading: loadingCourses } = useQuery({
@@ -25,6 +77,13 @@ export function LandingPage() {
     notes: '',
   });
   const [submitted, setSubmitted] = useState(null);
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => setScrollY(window.scrollY || 0);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const mutation = useMutation({
     mutationFn: submitPublicEnquiry,
@@ -54,10 +113,41 @@ export function LandingPage() {
 
   return (
     <div className="space-y-10">
-      {/* Hero */}
-      <section className="rounded-3xl bg-gradient-to-br from-indigo-700 via-indigo-600 to-sky-600 p-8 text-white shadow-lg sm:p-12">
-        <div className="max-w-2xl">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide">
+      <style>{`
+        @keyframes landHeroFloat {
+          0%, 100% { transform: translateY(0px); }
+          50% { transform: translateY(-10px); }
+        }
+        @keyframes landFadeUp {
+          from { opacity: 0; transform: translateY(20px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .landing-hero-enter { animation: landFadeUp 0.65s cubic-bezier(0.22,1,0.36,1) both; }
+        .landing-float { animation: landHeroFloat 6s ease-in-out infinite; }
+        .landing-tilt-card {
+          transform-style: preserve-3d;
+          transition: transform 0.22s cubic-bezier(0.22,1,0.36,1), opacity 0.55s ease, box-shadow 0.25s ease;
+          will-change: transform;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .landing-hero-enter, .landing-float { animation: none !important; }
+          .landing-tilt-card { transition: none !important; transform: none !important; opacity: 1 !important; }
+        }
+      `}</style>
+      {/* Hero with Parallax Orbs */}
+      <section className="landing-hero-enter relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#C81035] via-indigo-700 to-sky-600 p-8 text-white shadow-xl sm:p-12">
+        <div
+          className="landing-float pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-white/15 blur-2xl"
+          style={{ transform: `translate3d(0, ${Math.min(40, scrollY * 0.15)}px, 0)` }}
+          aria-hidden="true"
+        />
+        <div
+          className="landing-float pointer-events-none absolute -bottom-16 right-1/4 h-48 w-48 rounded-full bg-amber-300/20 blur-2xl"
+          style={{ animationDelay: '1.8s', transform: `translate3d(0, ${Math.max(-30, -scrollY * 0.1)}px, 0)` }}
+          aria-hidden="true"
+        />
+        <div className="relative z-10 max-w-2xl">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide backdrop-blur-sm">
             <ShieldCheck className="h-4 w-4" />
             Pune’s Trusted Dual-Control Driving School
           </span>
@@ -71,13 +161,13 @@ export function LandingPage() {
           <div className="mt-6 flex flex-wrap gap-3">
             <a
               href="#enquiry-form"
-              className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-indigo-700 shadow hover:bg-indigo-50"
+              className="rounded-xl bg-white px-5 py-2.5 text-sm font-semibold text-[#C81035] shadow-md transition hover:-translate-y-0.5 hover:bg-indigo-50 active:scale-95"
             >
               Book a Call / Enquire Now
             </a>
             <a
               href="#courses"
-              className="rounded-xl border border-white/30 px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10"
+              className="rounded-xl border border-white/30 px-5 py-2.5 text-sm font-semibold text-white transition hover:-translate-y-0.5 hover:bg-white/10 active:scale-95"
             >
               View Courses &amp; Fees
             </a>
@@ -95,10 +185,11 @@ export function LandingPage() {
           <div className="text-sm text-slate-500">Loading courses...</div>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {courses.map((c) => (
-              <div
+            {courses.map((c, idx) => (
+              <LandingTiltCourseCard
                 key={c.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                delay={idx * 75}
+                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:border-indigo-200 hover:shadow-xl"
               >
                 <div>
                   <div className="flex items-center justify-between">
@@ -131,11 +222,11 @@ export function LandingPage() {
                       vehicleType: c.vehicle_type,
                     }))
                   }
-                  className="mt-5 block rounded-xl border border-indigo-200 bg-indigo-50 py-2 text-center text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                  className="mt-5 block rounded-xl border border-indigo-200 bg-indigo-50 py-2 text-center text-xs font-semibold text-indigo-700 transition hover:-translate-y-0.5 hover:bg-indigo-100 active:scale-95"
                 >
                   Enquire for {c.name}
                 </a>
-              </div>
+              </LandingTiltCourseCard>
             ))}
           </div>
         )}
@@ -262,7 +353,10 @@ export function LandingPage() {
               <p className="text-sm text-slate-500">No public reviews yet.</p>
             ) : (
               reviews.map((r) => (
-                <div key={r.id} className="rounded-xl border border-slate-100 bg-slate-50 p-3.5">
+                <div
+                  key={r.id}
+                  className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 transition duration-200 hover:-translate-y-1 hover:border-amber-200 hover:bg-white hover:shadow-md"
+                >
                   <div className="flex items-center justify-between">
                     <span className="text-sm font-semibold text-slate-800">{r.learner_name}</span>
                     <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">

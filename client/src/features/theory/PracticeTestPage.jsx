@@ -58,19 +58,51 @@ export function PracticeTestPage() {
   const readiness = history?.readiness;
   const attempts = history?.attempts || [];
 
+  const totalSeconds = session?.attempt?.time_limit_seconds || (session?.questions?.length || 1) * 60;
+  const timePct = session ? Math.max(0, Math.min(100, (secondsLeft / totalSeconds) * 100)) : 100;
+  const urgent = session && secondsLeft <= 60;
+  const answeredCount = Object.keys(answers).length;
+  const answeredPct = session ? Math.round((answeredCount / Math.max(1, session.questions.length)) * 100) : 0;
+
   const mins = Math.floor(secondsLeft / 60);
   const secs = String(secondsLeft % 60).padStart(2, '0');
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6" style={{ animation: 'theoryFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
+      <style>{`
+        @keyframes theoryFadeUp {
+          from { opacity: 0; transform: translateY(18px) scale(0.985); }
+          to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        @keyframes theoryPop {
+          0% { opacity: 0; transform: scale(0.92); }
+          70% { transform: scale(1.02); }
+          100% { opacity: 1; transform: scale(1); }
+        }
+        .theory-card {
+          transition: transform 0.22s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease;
+        }
+        .theory-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 12px 28px rgba(200,16,53,0.08);
+        }
+        .theory-opt {
+          transition: transform 0.18s cubic-bezier(0.34,1.56,0.64,1), border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .theory-opt:hover { transform: translateY(-2px); }
+        .theory-opt:active { transform: scale(0.98); }
+        @media (prefers-reduced-motion: reduce) {
+          .theory-card, .theory-opt { transition: none !important; transform: none !important; }
+        }
+      `}</style>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">RTO Theory Practice Test</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">RTO Theory Practice Test</h1>
           <p className="text-sm text-slate-500">Timed mock test in English, Marathi, or Hindi.</p>
         </div>
         {readiness && (
           <div
-            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold ${
+            className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm font-semibold shadow-sm transition hover:scale-[1.02] ${
               readiness.is_ready
                 ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
                 : 'border-amber-200 bg-amber-50 text-amber-800'
@@ -122,7 +154,7 @@ export function PracticeTestPage() {
               type="button"
               onClick={() => startMut.mutate({ language, questionCount })}
               disabled={startMut.isPending}
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-95 disabled:opacity-50"
             >
               <Play className="h-4 w-4" />
               {startMut.isPending ? 'Starting...' : 'Start Mock Test'}
@@ -134,18 +166,53 @@ export function PracticeTestPage() {
       {/* Active Test */}
       {session && (
         <div className="space-y-4">
-          <div className="sticky top-16 z-10 flex items-center justify-between rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3">
-            <span className="text-sm font-semibold text-indigo-900">
-              Answered {Object.keys(answers).length} / {session.questions.length}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1 text-sm font-bold text-indigo-700 shadow-sm">
-              <Clock className="h-4 w-4" />
-              {mins}:{secs}
-            </span>
+          <div className="sticky top-16 z-10 rounded-2xl border border-indigo-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <span className="text-sm font-bold text-indigo-950">
+                  Answered {answeredCount} / {session.questions.length}
+                </span>
+                <div className="mt-1.5 h-2 w-44 overflow-hidden rounded-full bg-indigo-100 sm:w-64">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#C81035] to-indigo-600 transition-all duration-300"
+                    style={{ width: `${answeredPct}%` }}
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-2.5">
+                <svg className="h-9 w-9 -rotate-90" viewBox="0 0 36 36">
+                  <circle cx="18" cy="18" r="15" fill="none" stroke="#E2E8F0" strokeWidth="3.5" />
+                  <circle
+                    cx="18"
+                    cy="18"
+                    r="15"
+                    fill="none"
+                    stroke={urgent ? '#C81035' : '#4F46E5'}
+                    strokeWidth="3.5"
+                    strokeLinecap="round"
+                    strokeDasharray={94.25}
+                    strokeDashoffset={94.25 - (timePct / 100) * 94.25}
+                    style={{ transition: 'stroke-dashoffset 0.9s linear' }}
+                  />
+                </svg>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1 text-sm font-bold shadow-sm ${
+                    urgent ? 'animate-pulse bg-red-100 text-[#C81035]' : 'bg-indigo-50 text-indigo-700'
+                  }`}
+                >
+                  <Clock className="h-4 w-4" />
+                  {mins}:{secs}
+                </span>
+              </div>
+            </div>
           </div>
 
           {session.questions.map((q, idx) => (
-            <div key={q.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div
+              key={q.id}
+              style={{ animation: `theoryFadeUp 0.45s cubic-bezier(0.22,1,0.36,1) ${idx * 55}ms both` }}
+              className="theory-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+            >
               <div className="text-xs font-semibold uppercase tracking-wide text-indigo-600">
                 Q{idx + 1} • {q.category.replace('_', ' ')}
               </div>
@@ -158,10 +225,10 @@ export function PracticeTestPage() {
                       key={opt.id}
                       type="button"
                       onClick={() => setAnswers((a) => ({ ...a, [q.id]: opt.id }))}
-                      className={`rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
+                      className={`theory-opt rounded-xl border px-4 py-3 text-left text-sm font-medium ${
                         selected
-                          ? 'border-indigo-600 bg-indigo-50 text-indigo-900 ring-1 ring-indigo-600'
-                          : 'border-slate-200 hover:bg-slate-50'
+                          ? 'scale-[1.01] border-indigo-600 bg-indigo-50 text-indigo-900 shadow-sm ring-1 ring-indigo-600'
+                          : 'border-slate-200 hover:border-indigo-200 hover:bg-slate-50'
                       }`}
                     >
                       {opt.body}
@@ -176,7 +243,7 @@ export function PracticeTestPage() {
             type="button"
             onClick={handleSubmit}
             disabled={submitMut.isPending}
-            className="w-full rounded-xl bg-emerald-600 py-3 text-sm font-bold text-white hover:bg-emerald-700"
+            className="w-full rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 py-3 text-sm font-bold text-white shadow-md transition hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.99]"
           >
             {submitMut.isPending ? 'Grading...' : 'Submit Practice Test'}
           </button>
@@ -185,22 +252,45 @@ export function PracticeTestPage() {
 
       {/* Result Review */}
       {result && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+        <div
+          style={{ animation: 'theoryPop 0.5s cubic-bezier(0.22,1,0.36,1) both' }}
+          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-md"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Test Result</h2>
               <p className="text-sm text-slate-500">
                 Score: {result.attempt.correct_count} / {result.attempt.total_questions}
               </p>
             </div>
-            <div className="text-3xl font-extrabold text-indigo-600">{result.attempt.score_pct}%</div>
+            <div className="flex items-center gap-3">
+              <div className="relative flex h-16 w-16 items-center justify-center">
+                <svg className="h-16 w-16 -rotate-90" viewBox="0 0 60 60">
+                  <circle cx="30" cy="30" r="24" fill="none" stroke="#E2E8F0" strokeWidth="5" />
+                  <circle
+                    cx="30"
+                    cy="30"
+                    r="24"
+                    fill="none"
+                    stroke={result.attempt.score_pct >= 60 ? '#10B981' : '#C81035'}
+                    strokeWidth="5"
+                    strokeLinecap="round"
+                    strokeDasharray={150.8}
+                    strokeDashoffset={150.8 - (result.attempt.score_pct / 100) * 150.8}
+                    style={{ transition: 'stroke-dashoffset 0.9s cubic-bezier(0.22,1,0.36,1)' }}
+                  />
+                </svg>
+                <span className="absolute text-sm font-extrabold text-slate-900">{result.attempt.score_pct}%</span>
+              </div>
+            </div>
           </div>
 
           <div className="mt-4 space-y-3">
             {result.review.map((r, i) => (
               <div
                 key={r.question_id}
-                className={`rounded-xl border p-4 ${
+                style={{ animation: `theoryFadeUp 0.4s cubic-bezier(0.22,1,0.36,1) ${i * 60}ms both` }}
+                className={`rounded-xl border p-4 transition hover:translate-x-1 ${
                   r.is_correct ? 'border-emerald-200 bg-emerald-50/50' : 'border-red-200 bg-red-50/50'
                 }`}
               >

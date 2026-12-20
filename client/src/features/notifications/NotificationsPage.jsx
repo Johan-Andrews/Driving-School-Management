@@ -56,10 +56,27 @@ export function NotificationsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="space-y-6" style={{ animation: 'notifFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
+      <style>{`
+        @keyframes notifFadeUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .notif-card {
+          transition: transform 0.22s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease, border-color 0.2s ease;
+        }
+        .notif-card:hover {
+          transform: translateY(-3px);
+          box-shadow: 0 12px 26px rgba(200,16,53,0.08);
+          border-color: #E2D5CF;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .notif-card { transition: none !important; transform: none !important; }
+        }
+      `}</style>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Notifications &amp; Reminder Jobs</h1>
+          <h1 className="text-2xl font-extrabold text-slate-900">Notifications &amp; Reminder Jobs</h1>
           <p className="text-sm text-slate-500">
             Idempotent reminders for lessons, LL expiry, vehicle papers, and payment dues.
           </p>
@@ -69,7 +86,7 @@ export function NotificationsPage() {
             type="button"
             onClick={() => dispatchMut.mutate()}
             disabled={dispatchMut.isPending}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
             {dispatchMut.isPending ? 'Dispatching...' : 'Dispatch Queued'}
@@ -78,7 +95,7 @@ export function NotificationsPage() {
             type="button"
             onClick={() => runJobsMut.mutate()}
             disabled={runJobsMut.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-95 disabled:opacity-50"
           >
             <Play className="h-4 w-4" />
             {runJobsMut.isPending ? 'Running...' : 'Run Reminder Jobs & Dispatch'}
@@ -149,12 +166,29 @@ export function NotificationsPage() {
                 </tr>
               ) : (
                 queue.map((n) => (
-                  <tr key={n.id}>
+                  <tr key={n.id} className="transition hover:bg-slate-50/80">
                     <td className="py-2 font-medium">{n.learner_name || n.user_name || 'System'}</td>
                     <td className="py-2 uppercase text-xs">{n.channel}</td>
                     <td className="py-2 font-mono text-xs">{n.template_code}</td>
                     <td className="py-2">
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold capitalize">
+                      <span
+                        className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold capitalize ${
+                          n.status === 'sent'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : n.status === 'failed'
+                              ? 'bg-red-50 text-red-700'
+                              : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            n.status === 'sent'
+                              ? 'bg-emerald-500'
+                              : n.status === 'failed'
+                                ? 'animate-ping bg-red-500'
+                                : 'animate-pulse bg-amber-500'
+                          }`}
+                        />
                         {n.status}
                       </span>
                       {n.status === 'failed' && (
@@ -180,7 +214,7 @@ export function NotificationsPage() {
         <h2 className="text-base font-bold text-slate-900">Templates ({templates.length})</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {templates.map((t) => (
-            <div key={`${t.code}-${t.channel}-${t.language}`} className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
+            <div key={`${t.code}-${t.channel}-${t.language}`} className="notif-card rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
               <div className="flex items-center justify-between font-semibold text-slate-800">
                 <span className="font-mono">{t.code} ({t.language})</span>
                 <div className="flex items-center gap-2">

@@ -24,15 +24,32 @@ export function ReviewsPage() {
   });
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Reviews &amp; Next-Course Offers</h1>
+    <div className="space-y-6" style={{ animation: 'revFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
+      <style>{`
+        @keyframes revFadeUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .rev-card {
+          transition: transform 0.24s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease, border-color 0.2s ease;
+        }
+        .rev-card:hover {
+          transform: translateY(-3px) scale(1.005);
+          box-shadow: 0 14px 28px rgba(200,16,53,0.08);
+          border-color: #F3C5CE;
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .rev-card { transition: none !important; transform: none !important; }
+        }
+      `}</style>
+      <div className="rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
+        <h1 className="text-2xl font-extrabold text-slate-900">Reviews &amp; Next-Course Offers</h1>
         <p className="text-sm text-slate-500">
           Request feedback after a passed driving test and offer the next course.
         </p>
       </div>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
         <h2 className="text-base font-bold text-slate-900">Request a Review</h2>
         <div className="mt-3 flex flex-wrap items-end gap-3">
           <div>
@@ -69,7 +86,7 @@ export function ReviewsPage() {
               })
             }
             disabled={reqMut.isPending}
-            className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+            className="rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-95"
           >
             Send Review Request
           </button>
@@ -79,17 +96,21 @@ export function ReviewsPage() {
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="text-base font-bold text-slate-900">All Reviews ({reviews.length})</h2>
         <div className="mt-3 space-y-3">
-          {reviews.map((r) => (
-            <div key={r.id} className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm">
+          {reviews.map((r, idx) => (
+            <div
+              key={r.id}
+              style={{ animation: `revFadeUp 0.45s cubic-bezier(0.22,1,0.36,1) ${idx * 55}ms both` }}
+              className="rev-card rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm"
+            >
               <div className="flex items-center justify-between">
                 <span className="font-semibold text-slate-900">{r.learner_name}</span>
                 {r.rating ? (
-                  <span className="inline-flex items-center gap-1 font-semibold text-amber-600">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-semibold text-amber-600">
                     <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
                     {r.rating}/5
                   </span>
                 ) : (
-                  <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                  <span className="animate-pulse rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                     Pending submission
                   </span>
                 )}

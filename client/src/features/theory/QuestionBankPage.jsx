@@ -76,16 +76,32 @@ export function QuestionBankPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Theory Question Bank &amp; LL Readiness</h1>
+    <div className="space-y-8" style={{ animation: 'qbFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
+      <style>{`
+        @keyframes qbFadeUp {
+          from { opacity: 0; transform: translateY(16px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .qb-card {
+          transition: transform 0.22s cubic-bezier(0.22,1,0.36,1), box-shadow 0.25s ease, border-color 0.2s ease;
+        }
+        .qb-card:hover {
+          transform: translateY(-2px);
+          box-shadow: 0 10px 26px rgba(23,23,23,0.06);
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .qb-card { transition: none !important; transform: none !important; }
+        }
+      `}</style>
+      <div className="rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
+        <h1 className="text-2xl font-extrabold text-slate-900">Theory Question Bank &amp; LL Readiness</h1>
         <p className="text-sm text-slate-500">
           Manage multilingual questions and see which learners are ready for next week’s RTO test.
         </p>
       </div>
 
       {/* Readiness Roster */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="qb-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-slate-900">Learner Test Readiness</h2>
           <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
@@ -245,31 +261,31 @@ export function QuestionBankPage() {
           </div>
         </div>
         <div className="mt-3 space-y-2">
-          {questions.map((q) => (
-            <div
-              key={q.id}
-              className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3"
-            >
-              <div className="text-sm">
-                <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase">
-                  {q.language}
-                </span>
-                <span className="font-medium text-slate-900">{q.body}</span>
-                <div className="mt-1 text-xs text-slate-500">
-                  Correct: {q.options.find((o) => o.is_correct)?.body}
+              {questions.map((q) => (
+                <div
+                  key={q.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3 transition duration-200 hover:translate-x-1 hover:border-indigo-200 hover:bg-slate-50/70"
+                >
+                  <div className="text-sm">
+                    <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase">
+                      {q.language}
+                    </span>
+                    <span className="font-medium text-slate-900">{q.body}</span>
+                    <div className="mt-1 text-xs text-slate-500">
+                      Correct: {q.options.find((o) => o.is_correct)?.body}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleMut.mutate({ id: q.id, isActive: !q.is_active })}
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
+                      q.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                    }`}
+                  >
+                    {q.is_active ? 'Active' : 'Disabled'}
+                  </button>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => toggleMut.mutate({ id: q.id, isActive: !q.is_active })}
-                className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                  q.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
-                }`}
-              >
-                {q.is_active ? 'Active' : 'Disabled'}
-              </button>
-            </div>
-          ))}
+              ))}
         </div>
       </section>
     </div>
