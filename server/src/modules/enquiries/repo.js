@@ -43,7 +43,7 @@ export function listEnquiries({ status, source, q, followUpDue, limit = 50, offs
     .prepare(
       `SELECT e.*,
               l.learner_code, l.full_name, l.phone, l.email, l.area, l.pickup_address,
-              l.wants_vehicle, l.has_learner_licence, l.prefers_female_instructor,
+              l.wants_vehicle, l.has_learner_licence, l.prefers_female_instructor, l.preferred_slot_note,
               c.name AS course_name, c.price_paise AS course_price_paise,
               u.full_name AS assigned_to_name,
               (SELECT COUNT(*) FROM enquiry_notes n WHERE n.enquiry_id = e.id) AS notes_count
@@ -63,6 +63,25 @@ export function listEnquiries({ status, source, q, followUpDue, limit = 50, offs
   return { rows, total };
 }
 
+export function getEnquiryStats() {
+  return getDb()
+    .prepare(
+      `SELECT
+         COUNT(*) AS total_enquiries,
+         SUM(CASE WHEN source = 'call' THEN 1 ELSE 0 END) AS phone_call_enquiries,
+         SUM(CASE WHEN status NOT IN ('converted','lost') AND (next_follow_up_at IS NOT NULL OR status = 'contacted') THEN 1 ELSE 0 END) AS pending_follow_ups,
+         SUM(CASE WHEN status = 'converted' THEN 1 ELSE 0 END) AS converted_enquiries,
+         ROUND(
+           CASE WHEN COUNT(*) = 0 THEN 0
+           ELSE 100.0 * SUM(CASE WHEN status = 'converted' THEN 1 ELSE 0 END) / COUNT(*)
+           END,
+           1
+         ) AS conversion_rate_pct
+       FROM enquiries`
+    )
+    .get();
+}
+
 export function getEnquiryById(id) {
   const db = getDb();
   const enquiry = db
@@ -70,7 +89,7 @@ export function getEnquiryById(id) {
       `SELECT e.*,
               l.learner_code, l.full_name, l.phone, l.email, l.area, l.address_line,
               l.pickup_address, l.wants_vehicle, l.has_learner_licence, l.prefers_female_instructor,
-              l.status AS learner_status,
+              l.preferred_slot_note, l.status AS learner_status,
               c.name AS course_name, c.price_paise AS course_price_paise, c.vehicle_type AS course_vehicle_type,
               u.full_name AS assigned_to_name
        FROM enquiries e
@@ -108,8 +127,9 @@ export function createEnquiryWithLearner(data) {
         .prepare(
           `INSERT INTO learners (
              full_name, phone, email, status, area, address_line, pickup_address,
-             wants_vehicle, has_learner_licence, prefers_female_instructor, created_at, updated_at
-           ) VALUES (?, ?, ?, 'prospect', ?, ?, ?, ?, ?, ?, ?, ?)`
+             wants_vehicle, has_learner_licence, prefers_female_instructor, preferred_slot_note,
+             created_at, updated_at
+           ) VALUES (?, ?, ?, 'prospect', ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .run(
           data.fullName,
@@ -121,12 +141,33 @@ export function createEnquiryWithLearner(data) {
           data.vehicleType || null,
           data.hasLl ? 1 : 0,
           data.prefersFemaleInstructor ? 1 : 0,
+          data.preferredSlotNote || null,
           now,
           now
         );
       learner = db.prepare('SELECT id, full_name, phone, learner_code FROM learners WHERE id = ?').get(info.lastInsertRowid);
+    } else if (data.preferredSlotNote || data.pickupAddress || data.pickupArea || data.vehicleType) {
+      db.prepare(
+        `UPDATE learners SET
+           wants_vehicle = COALESCE(?, wants_vehicle),
+           has_learner_licence = CASE WHEN ? = 1 THEN 1 ELSE has_learner_licence END,
+           preferred_slot_note = COALESCE(?, preferred_slot_note),
+           pickup_address = COALESCE(?, pickup_address),
+           area = COALESCE(?, area),
+           updated_at = ?
+         WHERE id = ?`
+      ).run(
+        data.vehicleType || null,
+        data.hasLl ? 1 : 0,
+        data.preferredSlotNote || null,
+        data.pickupAddress || null,
+        data.pickupArea || null,
+        now,
+        learner.id
+      );
     }
 
+    const createdAt = data.enquiryDate || now;
     const enqInfo = db
       .prepare(
         `INSERT INTO enquiries (
@@ -141,7 +182,7 @@ export function createEnquiryWithLearner(data) {
         data.assignedTo || null,
         data.nextFollowUpAt || null,
         data.createdBy || null,
-        now,
+        createdAt,
         now
       );
 
