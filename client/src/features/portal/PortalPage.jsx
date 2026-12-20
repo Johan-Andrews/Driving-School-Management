@@ -227,8 +227,51 @@ function PendingReviewCard({ review, onSubmitted }) {
   );
 }
 
+function PortalSearchPill({ value, onChange }) {
+  const inputRef = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const expanded = focused || hovered || Boolean(value);
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => inputRef.current?.focus()}
+      className={`group flex h-11 cursor-text items-center overflow-hidden rounded-full bg-white shadow-md transition-all duration-500 ease-[cubic-bezier(0.25,1,0.25,1)] ${
+        expanded ? 'w-full pl-3.5 pr-4 ring-2 ring-white/50 sm:w-64' : 'w-11 px-2.5 hover:scale-105'
+      }`}
+    >
+      <svg
+        viewBox="0 0 30 30"
+        className={`h-5 w-5 shrink-0 transition-transform duration-300 ${
+          expanded ? 'text-[#C81035]' : 'text-slate-400 group-hover:scale-110 group-hover:text-[#C81035]'
+        }`}
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M19.38 17.5h-.99l-.35-.34A7.94 7.94 0 0 0 20 11.88a8.12 8.12 0 1 0-8.12 8.12 7.94 7.94 0 0 0 5.28-1.96l.34.35v.99l6.25 6.23 1.86-1.86-6.23-6.25Zm-7.5 0a5.63 5.63 0 1 1 0-11.25 5.63 5.63 0 0 1 0 11.25Z" />
+      </svg>
+      <input
+        ref={inputRef}
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Search lessons, skills, bills..."
+        aria-label="Search portal"
+        className={`ml-2.5 w-full bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-opacity duration-300 ${
+          expanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'
+        }`}
+      />
+    </div>
+  );
+}
+
 export function PortalPage() {
   const qc = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState('');
   const { data, isLoading } = useQuery({
     queryKey: ['portal', 'overview'],
     queryFn: () => apiFetch('/portal/overview'),
@@ -255,11 +298,20 @@ export function PortalPage() {
           activeEnr && activeEnr.lessons_included
             ? Math.round((activeEnr.lessons_used / activeEnr.lessons_included) * 100)
             : 0;
+        const q = searchQuery.trim().toLowerCase();
+        const matches = (...fields) => !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
+        const filteredSkills = skills.filter((s) => matches(s.skill_name));
+        const filteredLessons = lessons.filter((l) =>
+          matches(l.instructor_name, l.fleet_no, l.status, l.note_summary, l.start_at)
+        );
+        const filteredInvoices = invoices.filter((inv) =>
+          matches(inv.invoice_no, inv.status, inv.issued_on)
+        );
 
         return (
           <div key={learner.id} className="space-y-6">
             {/* Animated Hero Header */}
-            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#171717] via-[#2b1019] to-[#C81035] p-6 text-white shadow-lg">
+            <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#171717] via-[#2b1019] to-[#C81035] p-6 text-white shadow-lg transition hover:shadow-xl">
               <div className="portal-orb pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-xl" />
               <div className="portal-orb pointer-events-none absolute -bottom-12 left-1/3 h-32 w-32 rounded-full bg-[#FCE6DC]/15 blur-lg" style={{ animationDelay: '1.5s' }} />
               <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
@@ -275,12 +327,15 @@ export function PortalPage() {
                     {learner.area || 'Pune'} • {learner.phone}
                   </p>
                 </div>
-                <Link
-                  to="/theory/practice"
-                  className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#C81035] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FCE6DC] active:scale-95"
-                >
-                  Take Theory Practice Test
-                </Link>
+                <div className="flex flex-wrap items-center gap-3">
+                  <PortalSearchPill value={searchQuery} onChange={setSearchQuery} />
+                  <Link
+                    to="/theory/practice"
+                    className="rounded-xl bg-white px-4 py-2.5 text-sm font-bold text-[#C81035] shadow-md transition hover:-translate-y-0.5 hover:bg-[#FCE6DC] active:scale-95"
+                  >
+                    Take Theory Practice Test
+                  </Link>
+                </div>
               </div>
             </div>
 
@@ -382,21 +437,23 @@ export function PortalPage() {
             {/* Skills + Lessons */}
             <div className="grid gap-6 lg:grid-cols-2">
               <PortalScrollReveal delay={80}>
-                <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+                <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg">
                   <h2 className="text-base font-bold text-slate-900">Driving Skills Progress</h2>
                   <div className="mt-3 space-y-3">
-                    {skills.length === 0 ? (
-                      <p className="text-sm text-slate-500">No skill assessments yet.</p>
+                    {filteredSkills.length === 0 ? (
+                      <p className="text-sm text-slate-500">
+                        {q ? 'No matching skills.' : 'No skill assessments yet.'}
+                      </p>
                     ) : (
-                      skills.map((s, idx) => (
-                        <div key={s.skill_id} className="group">
+                      filteredSkills.map((s, idx) => (
+                        <div key={s.skill_id} className="group rounded-lg p-1.5 transition hover:bg-indigo-50/50">
                           <div className="flex justify-between text-xs font-medium">
                             <span className="transition group-hover:text-indigo-700">{s.skill_name}</span>
                             <span className="font-bold text-indigo-700">{s.rating}/5</span>
                           </div>
                           <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
                             <div
-                              className="portal-bar h-full rounded-full bg-gradient-to-r from-[#C81035] to-indigo-600"
+                              className="portal-bar h-full rounded-full bg-gradient-to-r from-[#C81035] to-indigo-600 transition-all group-hover:brightness-110"
                               style={{ width: `${(s.rating / 5) * 100}%`, animationDelay: `${idx * 70}ms` }}
                             />
                           </div>
@@ -408,13 +465,15 @@ export function PortalPage() {
               </PortalScrollReveal>
 
               <PortalScrollReveal delay={160}>
-                <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+                <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg">
                   <h2 className="text-base font-bold text-slate-900">My Lessons</h2>
                   <div className="mt-3 space-y-2.5">
-                    {lessons.length === 0 ? (
-                      <p className="text-sm text-slate-500">No lessons scheduled yet.</p>
+                    {filteredLessons.length === 0 ? (
+                      <p className="text-sm text-slate-500">
+                        {q ? 'No matching lessons.' : 'No lessons scheduled yet.'}
+                      </p>
                     ) : (
-                      lessons.map((l) => (
+                      filteredLessons.map((l) => (
                         <div
                           key={l.id}
                           className="rounded-xl border border-slate-100 bg-slate-50 p-3 text-sm transition duration-200 hover:translate-x-1 hover:border-indigo-200 hover:bg-white hover:shadow-sm"
@@ -462,8 +521,8 @@ export function PortalPage() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {invoices.map((inv) => (
-                        <tr key={inv.id} className="transition hover:bg-slate-50">
+                      {filteredInvoices.map((inv) => (
+                        <tr key={inv.id} className="transition hover:translate-x-0.5 hover:bg-indigo-50/40">
                           <td className="py-2 font-mono text-xs font-semibold">{inv.invoice_no}</td>
                           <td className="py-2">{formatShortDate(inv.issued_on)}</td>
                           <td className="py-2">{formatRupees(inv.total_paise)}</td>

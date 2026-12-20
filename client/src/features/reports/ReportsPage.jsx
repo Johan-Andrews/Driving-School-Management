@@ -1,17 +1,19 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Copy, Download, IndianRupee, Share2, TrendingUp, Wallet } from 'lucide-react';
 import { createReportShare, fetchReportShares, fetchReportSummary } from './api.js';
 import { formatDateIST, formatRupees } from '../../shared/utils/format.js';
 import {
   CountUpNumber,
+  JitterSearchBar,
+  JitterVerticalToolbar,
   MemberDMotionStyles,
   ScrollProgressBar,
   ScrollReveal,
   Tilt3DCard,
 } from './motion.jsx';
 
-export function ReportContent({ data }) {
+export function ReportContent({ data, searchQuery = '' }) {
   const {
     kpis,
     incomeByCourse,
@@ -23,8 +25,20 @@ export function ReportContent({ data }) {
     enquiryFunnel,
     instructorHours,
   } = data;
-  const maxIncome = Math.max(1, ...incomeByCourse.map((r) => r.income_ex_gst_paise || 0));
-  const maxDaily = Math.max(1, ...collectionsDaily.map((r) => r.collected_paise || 0));
+  const q = searchQuery.trim().toLowerCase();
+  const matches = (...fields) =>
+    !q || fields.some((f) => String(f ?? '').toLowerCase().includes(q));
+
+  const filteredIncome = incomeByCourse.filter((r) => matches(r.course_name, r.item_type, r.month));
+  const filteredOutstanding = outstanding.filter((o) => matches(o.full_name, o.phone));
+  const filteredDaily = collectionsDaily.filter((d) => matches(d.day));
+  const filteredReliability = vehicleReliability.filter((v) => matches(v.fleet_no));
+  const filteredVehicleCosts = vehicleCosts.filter((vc) => matches(vc.fleet_no, vc.category));
+  const filteredInstructorHours = instructorHours.filter((ih) => matches(ih.instructor_name, ih.month));
+  const filteredFunnel = enquiryFunnel.filter((f) => matches(f.source, f.month));
+
+  const maxIncome = Math.max(1, ...filteredIncome.map((r) => r.income_ex_gst_paise || 0));
+  const maxDaily = Math.max(1, ...filteredDaily.map((r) => r.collected_paise || 0));
 
   return (
     <div className="space-y-6">
@@ -83,38 +97,42 @@ export function ReportContent({ data }) {
       </div>
 
       {/* Income by Course + Who Owes Money */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div id="reports-financials" className="grid gap-6 lg:grid-cols-2">
         <ScrollReveal delay={80}>
-          <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+          <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-lg">
             <h3 className="text-base font-bold text-slate-900">Income by Course (Ex-GST + GST)</h3>
             <div className="mt-3 space-y-3">
-              {incomeByCourse.map((r, i) => {
-                const pct = Math.round(((r.income_ex_gst_paise || 0) / maxIncome) * 100);
-                return (
-                  <div key={i} className="group text-xs">
-                    <div className="flex justify-between font-medium text-slate-700 transition group-hover:text-indigo-700">
-                      <span>
-                        {r.course_name || r.item_type} ({r.month})
-                      </span>
-                      <span>
-                        {formatRupees(r.income_ex_gst_paise)} + {formatRupees(r.gst_collected_paise)} GST
-                      </span>
+              {filteredIncome.length === 0 ? (
+                <p className="text-xs text-slate-400">No matching courses.</p>
+              ) : (
+                filteredIncome.map((r, i) => {
+                  const pct = Math.round(((r.income_ex_gst_paise || 0) / maxIncome) * 100);
+                  return (
+                    <div key={i} className="group rounded-lg p-1.5 text-xs transition hover:bg-indigo-50/50">
+                      <div className="flex justify-between font-medium text-slate-700 transition group-hover:text-indigo-700">
+                        <span>
+                          {r.course_name || r.item_type} ({r.month})
+                        </span>
+                        <span>
+                          {formatRupees(r.income_ex_gst_paise)} + {formatRupees(r.gst_collected_paise)} GST
+                        </span>
+                      </div>
+                      <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          className="md-bar-grow md-shimmer-bar h-full rounded-full bg-gradient-to-r from-[#C81035] to-indigo-600 transition-all group-hover:brightness-110"
+                          style={{ width: `${pct}%`, animationDelay: `${i * 70}ms` }}
+                        />
+                      </div>
                     </div>
-                    <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="md-bar-grow md-shimmer-bar h-full rounded-full bg-gradient-to-r from-[#C81035] to-indigo-600"
-                        style={{ width: `${pct}%`, animationDelay: `${i * 70}ms` }}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
         </ScrollReveal>
 
         <ScrollReveal delay={160}>
-          <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+          <div className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-amber-200 hover:shadow-lg">
             <h3 className="text-base font-bold text-slate-900">Who Owes Money</h3>
             <div className="mt-3 overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -126,15 +144,15 @@ export function ReportContent({ data }) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {outstanding.length === 0 ? (
+                  {filteredOutstanding.length === 0 ? (
                     <tr>
                       <td colSpan={3} className="py-3 text-slate-400">
-                        All dues cleared!
+                        {q ? 'No matching learners with dues.' : 'All dues cleared!'}
                       </td>
                     </tr>
                   ) : (
-                    outstanding.map((o) => (
-                      <tr key={o.learner_id} className="transition hover:bg-amber-50/50">
+                    filteredOutstanding.map((o) => (
+                      <tr key={o.learner_id} className="transition hover:translate-x-0.5 hover:bg-amber-50/70">
                         <td className="py-2 font-medium">{o.full_name}</td>
                         <td className="py-2">{o.phone}</td>
                         <td className="py-2 font-semibold text-amber-700">
@@ -152,18 +170,18 @@ export function ReportContent({ data }) {
 
       {/* Daily Collections Chart */}
       <ScrollReveal delay={100}>
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-emerald-200 hover:shadow-lg">
           <h3 className="text-base font-bold text-slate-900">Daily Cash Collections</h3>
-          {collectionsDaily.length === 0 ? (
+          {filteredDaily.length === 0 ? (
             <p className="mt-2 text-sm text-slate-400">No payments recorded in this period.</p>
           ) : (
             <div className="mt-3 space-y-2.5">
-              {collectionsDaily.slice(0, 14).map((d, idx) => {
+              {filteredDaily.slice(0, 14).map((d, idx) => {
                 const pct = Math.round(((d.collected_paise || 0) / maxDaily) * 100);
                 return (
                   <div
                     key={d.day}
-                    className="group grid grid-cols-[90px_1fr_90px] items-center gap-3 rounded-lg px-2 py-1 text-xs transition hover:bg-emerald-50/60"
+                    className="group grid grid-cols-[90px_1fr_90px] items-center gap-3 rounded-lg px-2 py-1 text-xs transition hover:translate-x-1 hover:bg-emerald-50/60"
                   >
                     <span className="font-mono text-slate-600">{d.day}</span>
                     <div className="h-3 w-full overflow-hidden rounded-full bg-slate-100">
@@ -184,20 +202,20 @@ export function ReportContent({ data }) {
       </ScrollReveal>
 
       {/* Fleet Running Costs & Reliability + Instructor Hours + Funnel */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div id="reports-fleet" className="grid gap-6 lg:grid-cols-3">
         <ScrollReveal delay={0}>
-          <Tilt3DCard maxTilt={5} className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg">
+          <Tilt3DCard maxTilt={5} className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Fleet Costs &amp; Reliability</h3>
             <div className="mt-3 space-y-2 text-sm">
-              {vehicleReliability.map((v) => (
-                <div key={v.vehicle_id} className="flex items-center justify-between border-b border-slate-100 pb-2 transition hover:translate-x-1">
+              {filteredReliability.map((v) => (
+                <div key={v.vehicle_id} className="flex items-center justify-between rounded-lg border-b border-slate-100 px-1 pb-2 transition hover:translate-x-1 hover:bg-slate-50">
                   <span className="font-medium">{v.fleet_no}</span>
                   <span className="text-xs text-slate-500">
                     {v.breakdowns_total} breakdowns • {formatRupees(v.repair_cost_total_paise)}
                   </span>
                 </div>
               ))}
-              {vehicleCosts.slice(0, 5).map((vc, i) => (
+              {filteredVehicleCosts.slice(0, 5).map((vc, i) => (
                 <div key={i} className="flex items-center justify-between text-xs text-slate-600">
                   <span>
                     {vc.fleet_no} ({vc.category})
@@ -210,14 +228,14 @@ export function ReportContent({ data }) {
         </ScrollReveal>
 
         <ScrollReveal delay={90}>
-          <Tilt3DCard maxTilt={5} className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg">
+          <Tilt3DCard maxTilt={5} className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Instructor Hours</h3>
             <div className="mt-3 space-y-2 text-sm">
-              {instructorHours.length === 0 ? (
-                <p className="text-slate-400">No completed lessons yet.</p>
+              {filteredInstructorHours.length === 0 ? (
+                <p className="text-slate-400">No matching instructor lessons.</p>
               ) : (
-                instructorHours.map((ih, idx) => (
-                  <div key={idx} className="flex items-center justify-between border-b border-slate-100 pb-2 transition hover:translate-x-1">
+                filteredInstructorHours.map((ih, idx) => (
+                  <div key={idx} className="flex items-center justify-between rounded-lg border-b border-slate-100 px-1 pb-2 transition hover:translate-x-1 hover:bg-indigo-50/40">
                     <span className="font-medium">{ih.instructor_name}</span>
                     <span className="text-xs font-semibold text-indigo-700">
                       {ih.hours} hrs ({ih.lessons} lessons)
@@ -230,11 +248,11 @@ export function ReportContent({ data }) {
         </ScrollReveal>
 
         <ScrollReveal delay={180}>
-          <Tilt3DCard maxTilt={5} className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-lg">
+          <Tilt3DCard maxTilt={5} className="h-full rounded-2xl border border-slate-200 bg-white p-5 shadow-sm hover:shadow-xl">
             <h3 className="text-base font-bold text-slate-900">Enquiry Funnel &amp; Pass Rate</h3>
             <div className="mt-3 space-y-2 text-sm">
-              {enquiryFunnel.map((f, i) => (
-                <div key={i} className="flex items-center justify-between border-b border-slate-100 pb-2 transition hover:translate-x-1">
+              {filteredFunnel.map((f, i) => (
+                <div key={i} className="flex items-center justify-between rounded-lg border-b border-slate-100 px-1 pb-2 transition hover:translate-x-1 hover:bg-emerald-50/40">
                   <span className="capitalize">{f.source}</span>
                   <span className="font-semibold">
                     {f.converted}/{f.enquiries} ({f.conversion_pct}%)
@@ -259,8 +277,10 @@ export function ReportsPage() {
   const qc = useQueryClient();
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [exportCode, setExportCode] = useState('income_by_course');
   const [copiedToken, setCopiedToken] = useState('');
+  const searchRef = useRef(null);
 
   const { data, isLoading } = useQuery({
     queryKey: ['reports', 'summary', from, to],
@@ -285,15 +305,27 @@ export function ReportsPage() {
   }
 
   return (
-    <div className="md-animate-in space-y-6">
+    <div id="reports-top" className="md-animate-in space-y-6">
       <MemberDMotionStyles />
       <ScrollProgressBar />
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white via-[#FFFDFC] to-[#FCE6DC]/50 p-5 shadow-sm">
+      <JitterVerticalToolbar
+        onTopClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onFinancialsClick={() => document.getElementById('reports-financials')?.scrollIntoView({ behavior: 'smooth' })}
+        onSearchClick={() => searchRef.current?.focus()}
+        onFleetClick={() => document.getElementById('reports-fleet')?.scrollIntoView({ behavior: 'smooth' })}
+      />
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white via-[#FFFDFC] to-[#FCE6DC]/50 p-5 shadow-sm transition hover:shadow-md">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Owner Dashboard &amp; Reports</h1>
           <p className="text-sm text-slate-500">Live financial, fleet, instructor, and conversion metrics.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <JitterSearchBar
+            inputRef={searchRef}
+            value={searchQuery}
+            onChange={setSearchQuery}
+            placeholder="Search learners, courses, fleet..."
+          />
           <select
             aria-label="CSV report type"
             value={exportCode}
@@ -390,7 +422,7 @@ export function ReportsPage() {
       {isLoading || !data ? (
         <div className="text-sm text-slate-500">Loading reports...</div>
       ) : (
-        <ReportContent data={data} />
+        <ReportContent data={data} searchQuery={searchQuery} />
       )}
 
       {/* Share Links */}

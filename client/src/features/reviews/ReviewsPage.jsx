@@ -1,11 +1,56 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Star } from 'lucide-react';
 import { apiFetch } from '../../app/api/http.js';
 import { formatDateIST } from '../../shared/utils/format.js';
 
+function ReviewSearchPill({ value, onChange }) {
+  const inputRef = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const expanded = focused || hovered || Boolean(value);
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => inputRef.current?.focus()}
+      className={`group flex h-11 cursor-text items-center overflow-hidden rounded-full border bg-white shadow-sm transition-all duration-500 ease-[cubic-bezier(0.25,1,0.25,1)] ${
+        expanded
+          ? 'w-full border-[#C81035]/40 pl-3.5 pr-4 shadow-md ring-2 ring-[#C81035]/10 sm:w-64'
+          : 'w-11 border-slate-200 px-2.5 hover:border-[#C81035]/40 hover:shadow-md'
+      }`}
+    >
+      <svg
+        viewBox="0 0 30 30"
+        className={`h-5 w-5 shrink-0 transition-transform duration-300 ${
+          expanded ? 'text-[#C81035]' : 'text-slate-400 group-hover:scale-110 group-hover:text-[#C81035]'
+        }`}
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M19.38 17.5h-.99l-.35-.34A7.94 7.94 0 0 0 20 11.88a8.12 8.12 0 1 0-8.12 8.12 7.94 7.94 0 0 0 5.28-1.96l.34.35v.99l6.25 6.23 1.86-1.86-6.23-6.25Zm-7.5 0a5.63 5.63 0 1 1 0-11.25 5.63 5.63 0 0 1 0 11.25Z" />
+      </svg>
+      <input
+        ref={inputRef}
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Search learner or review..."
+        aria-label="Search reviews"
+        className={`ml-2.5 w-full bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-opacity duration-300 ${
+          expanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'
+        }`}
+      />
+    </div>
+  );
+}
+
 export function ReviewsPage() {
   const qc = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState('');
   const { data: reviews = [] } = useQuery({
     queryKey: ['reviews', 'all'],
     queryFn: () => apiFetch('/reviews'),
@@ -22,6 +67,11 @@ export function ReviewsPage() {
     mutationFn: (payload) => apiFetch('/reviews/request', { method: 'POST', body: payload }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['reviews', 'all'] }),
   });
+
+  const q = searchQuery.trim().toLowerCase();
+  const visibleReviews = reviews.filter(
+    (r) => !q || [r.learner_name, r.comment, r.offered_course_name].some((v) => String(v ?? '').toLowerCase().includes(q))
+  );
 
   return (
     <div className="space-y-6" style={{ animation: 'revFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
@@ -42,11 +92,14 @@ export function ReviewsPage() {
           .rev-card { transition: none !important; transform: none !important; }
         }
       `}</style>
-      <div className="rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
-        <h1 className="text-2xl font-extrabold text-slate-900">Reviews &amp; Next-Course Offers</h1>
-        <p className="text-sm text-slate-500">
-          Request feedback after a passed driving test and offer the next course.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm transition hover:shadow-md">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">Reviews &amp; Next-Course Offers</h1>
+          <p className="text-sm text-slate-500">
+            Request feedback after a passed driving test and offer the next course.
+          </p>
+        </div>
+        <ReviewSearchPill value={searchQuery} onChange={setSearchQuery} />
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md">
@@ -94,9 +147,9 @@ export function ReviewsPage() {
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">All Reviews ({reviews.length})</h2>
+        <h2 className="text-base font-bold text-slate-900">All Reviews ({visibleReviews.length})</h2>
         <div className="mt-3 space-y-3">
-          {reviews.map((r, idx) => (
+          {visibleReviews.map((r, idx) => (
             <div
               key={r.id}
               style={{ animation: `revFadeUp 0.45s cubic-bezier(0.22,1,0.36,1) ${idx * 55}ms both` }}

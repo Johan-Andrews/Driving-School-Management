@@ -1,11 +1,56 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BellRing, Play, Send } from 'lucide-react';
 import { apiFetch } from '../../app/api/http.js';
 import { formatDateIST } from '../../shared/utils/format.js';
 
+function NotifSearchPill({ value, onChange }) {
+  const inputRef = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const expanded = focused || hovered || Boolean(value);
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => inputRef.current?.focus()}
+      className={`group flex h-11 cursor-text items-center overflow-hidden rounded-full border bg-white shadow-sm transition-all duration-500 ease-[cubic-bezier(0.25,1,0.25,1)] ${
+        expanded
+          ? 'w-full border-[#C81035]/40 pl-3.5 pr-4 shadow-md ring-2 ring-[#C81035]/10 sm:w-64'
+          : 'w-11 border-slate-200 px-2.5 hover:border-[#C81035]/40 hover:shadow-md'
+      }`}
+    >
+      <svg
+        viewBox="0 0 30 30"
+        className={`h-5 w-5 shrink-0 transition-transform duration-300 ${
+          expanded ? 'text-[#C81035]' : 'text-slate-400 group-hover:scale-110 group-hover:text-[#C81035]'
+        }`}
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M19.38 17.5h-.99l-.35-.34A7.94 7.94 0 0 0 20 11.88a8.12 8.12 0 1 0-8.12 8.12 7.94 7.94 0 0 0 5.28-1.96l.34.35v.99l6.25 6.23 1.86-1.86-6.23-6.25Zm-7.5 0a5.63 5.63 0 1 1 0-11.25 5.63 5.63 0 0 1 0 11.25Z" />
+      </svg>
+      <input
+        ref={inputRef}
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Search alerts or templates..."
+        aria-label="Search alerts or templates"
+        className={`ml-2.5 w-full bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-opacity duration-300 ${
+          expanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'
+        }`}
+      />
+    </div>
+  );
+}
+
 export function NotificationsPage() {
   const qc = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [tplForm, setTplForm] = useState({
     code: '',
@@ -55,6 +100,18 @@ export function NotificationsPage() {
     });
   }
 
+  const q = searchQuery.trim().toLowerCase();
+  const visibleQueue = queue.filter(
+    (n) =>
+      !q ||
+      [n.learner_name, n.user_name, n.channel, n.template_code, n.status].some((v) =>
+        String(v ?? '').toLowerCase().includes(q)
+      )
+  );
+  const visibleTemplates = templates.filter(
+    (t) => !q || [t.code, t.channel, t.language, t.body].some((v) => String(v ?? '').toLowerCase().includes(q))
+  );
+
   return (
     <div className="space-y-6" style={{ animation: 'notifFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
       <style>{`
@@ -81,7 +138,8 @@ export function NotificationsPage() {
             Idempotent reminders for lessons, LL expiry, vehicle papers, and payment dues.
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <NotifSearchPill value={searchQuery} onChange={setSearchQuery} />
           <button
             type="button"
             onClick={() => dispatchMut.mutate()}
@@ -122,7 +180,7 @@ export function NotificationsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
             <BellRing className="h-4 w-4 text-indigo-600" />
-            Notification Log ({queue.length})
+            Notification Log ({visibleQueue.length})
           </h2>
           <div className="flex gap-1.5">
             {[
@@ -158,14 +216,14 @@ export function NotificationsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {queue.length === 0 ? (
+              {visibleQueue.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-4 text-slate-400">
                     No notifications yet. Click &ldquo;Run Reminder Jobs &amp; Dispatch&rdquo; to generate alerts.
                   </td>
                 </tr>
               ) : (
-                queue.map((n) => (
+                visibleQueue.map((n) => (
                   <tr key={n.id} className="transition hover:bg-slate-50/80">
                     <td className="py-2 font-medium">{n.learner_name || n.user_name || 'System'}</td>
                     <td className="py-2 uppercase text-xs">{n.channel}</td>
@@ -211,9 +269,9 @@ export function NotificationsPage() {
       </div>
 
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-900">Templates ({templates.length})</h2>
+        <h2 className="text-base font-bold text-slate-900">Templates ({visibleTemplates.length})</h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
-          {templates.map((t) => (
+          {visibleTemplates.map((t) => (
             <div key={`${t.code}-${t.channel}-${t.language}`} className="notif-card rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
               <div className="flex items-center justify-between font-semibold text-slate-800">
                 <span className="font-mono">{t.code} ({t.language})</span>

@@ -1,10 +1,55 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { createQuestion, fetchQuestions, fetchReadinessRoster, toggleQuestion } from './api.js';
 
+function TheorySearchPill({ value, onChange }) {
+  const inputRef = useRef(null);
+  const [focused, setFocused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const expanded = focused || hovered || Boolean(value);
+
+  return (
+    <div
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onClick={() => inputRef.current?.focus()}
+      className={`group flex h-11 cursor-text items-center overflow-hidden rounded-full border bg-white shadow-sm transition-all duration-500 ease-[cubic-bezier(0.25,1,0.25,1)] ${
+        expanded
+          ? 'w-full border-[#C81035]/40 pl-3.5 pr-4 shadow-md ring-2 ring-[#C81035]/10 sm:w-72'
+          : 'w-11 border-slate-200 px-2.5 hover:border-[#C81035]/40 hover:shadow-md'
+      }`}
+    >
+      <svg
+        viewBox="0 0 30 30"
+        className={`h-5 w-5 shrink-0 transition-transform duration-300 ${
+          expanded ? 'text-[#C81035]' : 'text-slate-400 group-hover:scale-110 group-hover:text-[#C81035]'
+        }`}
+        fill="currentColor"
+        aria-hidden="true"
+      >
+        <path d="M19.38 17.5h-.99l-.35-.34A7.94 7.94 0 0 0 20 11.88a8.12 8.12 0 1 0-8.12 8.12 7.94 7.94 0 0 0 5.28-1.96l.34.35v.99l6.25 6.23 1.86-1.86-6.23-6.25Zm-7.5 0a5.63 5.63 0 1 1 0-11.25 5.63 5.63 0 0 1 0 11.25Z" />
+      </svg>
+      <input
+        ref={inputRef}
+        type="search"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        placeholder="Search learners or questions..."
+        aria-label="Search learners or questions"
+        className={`ml-2.5 w-full bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none transition-opacity duration-300 ${
+          expanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'
+        }`}
+      />
+    </div>
+  );
+}
+
 export function QuestionBankPage() {
   const qc = useQueryClient();
+  const [searchQuery, setSearchQuery] = useState('');
   const [langFilter, setLangFilter] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [readyOnly, setReadyOnly] = useState(false);
@@ -23,7 +68,13 @@ export function QuestionBankPage() {
     queryKey: ['theory', 'readiness'],
     queryFn: fetchReadinessRoster,
   });
-  const visibleRoster = readyOnly ? roster.filter((r) => r.is_ready) : roster;
+  const q = searchQuery.trim().toLowerCase();
+  const visibleRoster = (readyOnly ? roster.filter((r) => r.is_ready) : roster).filter(
+    (r) => !q || [r.full_name, r.learner_code, r.phone].some((v) => String(v ?? '').toLowerCase().includes(q))
+  );
+  const visibleQuestions = questions.filter(
+    (item) => !q || [item.body, item.category, item.language].some((v) => String(v ?? '').toLowerCase().includes(q))
+  );
 
   const [form, setForm] = useState({
     category: 'road_signs',
@@ -93,11 +144,14 @@ export function QuestionBankPage() {
           .qb-card { transition: none !important; transform: none !important; }
         }
       `}</style>
-      <div className="rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
-        <h1 className="text-2xl font-extrabold text-slate-900">Theory Question Bank &amp; LL Readiness</h1>
-        <p className="text-sm text-slate-500">
-          Manage multilingual questions and see which learners are ready for next week’s RTO test.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm transition hover:shadow-md">
+        <div>
+          <h1 className="text-2xl font-extrabold text-slate-900">Theory Question Bank &amp; LL Readiness</h1>
+          <p className="text-sm text-slate-500">
+            Manage multilingual questions and see which learners are ready for next week’s RTO test.
+          </p>
+        </div>
+        <TheorySearchPill value={searchQuery} onChange={setSearchQuery} />
       </div>
 
       {/* Readiness Roster */}
@@ -126,7 +180,7 @@ export function QuestionBankPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {visibleRoster.map((r) => (
-                <tr key={r.learner_id}>
+                <tr key={r.learner_id} className="transition hover:translate-x-0.5 hover:bg-indigo-50/40">
                   <td className="py-2 font-medium text-slate-900">
                     {r.full_name} <span className="text-xs text-slate-400">({r.learner_code})</span>
                   </td>
@@ -150,7 +204,7 @@ export function QuestionBankPage() {
       </section>
 
       {/* Add Question */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="qb-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="flex items-center gap-2 text-base font-bold text-slate-900">
           <Plus className="h-4 w-4 text-indigo-600" />
           Add Theory Question
@@ -223,7 +277,7 @@ export function QuestionBankPage() {
             <button
               type="submit"
               disabled={createMut.isPending}
-              className="rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              className="rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-5 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-95"
             >
               {createMut.isPending ? 'Saving...' : 'Save Question'}
             </button>
@@ -232,9 +286,9 @@ export function QuestionBankPage() {
       </section>
 
       {/* Question List */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <section className="qb-card rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-bold text-slate-900">Questions ({questions.length})</h2>
+          <h2 className="text-base font-bold text-slate-900">Questions ({visibleQuestions.length})</h2>
           <div className="flex flex-wrap gap-2">
             <select
               aria-label="Filter by language"
@@ -261,28 +315,28 @@ export function QuestionBankPage() {
           </div>
         </div>
         <div className="mt-3 space-y-2">
-              {questions.map((q) => (
+              {visibleQuestions.map((qItem) => (
                 <div
-                  key={q.id}
-                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3 transition duration-200 hover:translate-x-1 hover:border-indigo-200 hover:bg-slate-50/70"
+                  key={qItem.id}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-slate-100 p-3 transition duration-200 hover:translate-x-1 hover:border-indigo-200 hover:bg-slate-50/70 hover:shadow-sm"
                 >
                   <div className="text-sm">
                     <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold uppercase">
-                      {q.language}
+                      {qItem.language}
                     </span>
-                    <span className="font-medium text-slate-900">{q.body}</span>
+                    <span className="font-medium text-slate-900">{qItem.body}</span>
                     <div className="mt-1 text-xs text-slate-500">
-                      Correct: {q.options.find((o) => o.is_correct)?.body}
+                      Correct: {qItem.options.find((o) => o.is_correct)?.body}
                     </div>
                   </div>
                   <button
                     type="button"
-                    onClick={() => toggleMut.mutate({ id: q.id, isActive: !q.is_active })}
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition active:scale-95 ${
-                      q.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                    onClick={() => toggleMut.mutate({ id: qItem.id, isActive: !qItem.is_active })}
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-xs font-semibold transition hover:-translate-y-0.5 active:scale-95 ${
+                      qItem.is_active ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
                     }`}
                   >
-                    {q.is_active ? 'Active' : 'Disabled'}
+                    {qItem.is_active ? 'Active' : 'Disabled'}
                   </button>
                 </div>
               ))}
