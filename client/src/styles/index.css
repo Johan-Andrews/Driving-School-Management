@@ -334,6 +334,55 @@ body {
   box-shadow: var(--edrive-shadow-md);
 }
 
+/* FirstGear Hero Car Driving Animation */
+@keyframes edrive-car-drive {
+  0% {
+    transform: translate3d(20%, 0, 0);
+  }
+  50% {
+    transform: translate3d(-24%, 0, 0);
+  }
+  100% {
+    transform: translate3d(20%, 0, 0);
+  }
+}
+
+@keyframes edrive-car-bounce {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -2.5px, 0) rotate(-0.35deg);
+  }
+}
+
+@keyframes edrive-wheel-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  50% {
+    transform: rotate(-720deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+.edrive-car-drive {
+  animation: edrive-car-drive 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.edrive-car-bounce {
+  animation: edrive-car-bounce 1.35s ease-in-out infinite;
+  will-change: transform;
+}
+
+.edrive-wheel-spin {
+  animation: edrive-wheel-spin 12s ease-in-out infinite;
+  will-change: transform;
+}
+
 /* 3D Perspective & Card Lift */
 .edrive-perspective {
   perspective: 1000px;
@@ -398,6 +447,9 @@ body {
   .edrive-shake,
   .edrive-float-gentle,
   .edrive-fab-item,
+  .edrive-car-drive,
+  .edrive-car-bounce,
+  .edrive-wheel-spin,
   .edrive-stagger > * {
     animation: none !important;
     opacity: 1 !important;

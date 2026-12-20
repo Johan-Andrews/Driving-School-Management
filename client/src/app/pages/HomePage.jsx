@@ -166,11 +166,61 @@ export function HomePage() {
             ref={heroImgRef}
             className="mt-6 flex justify-end will-change-transform lg:pointer-events-none lg:absolute lg:inset-x-0 lg:bottom-0 lg:mt-0 lg:mx-auto lg:max-w-7xl lg:px-8"
           >
-            <img
-              src="/edrive-hero.jpg"
-              alt="FirstGear hatchback car with safety cones and steering wheel road sign"
-              className="edrive-float-gentle w-full object-contain object-bottom mix-blend-multiply lg:max-h-[500px] lg:w-auto lg:max-w-[90%]"
-            />
+            <div className="relative w-full overflow-hidden lg:max-h-[500px] lg:w-auto lg:max-w-[90%]">
+              {/* Static Background: Crimson circle, steering sign, ground line & background cones */}
+              <img
+                src="/edrive-hero-bg.png"
+                alt="FirstGear hatchback car with safety cones and steering wheel road sign"
+                className="block h-auto w-full object-contain object-bottom mix-blend-multiply lg:max-h-[500px] lg:w-auto"
+              />
+
+              {/* Animated Car Layer (drives right-to-left & back with suspension bounce & spinning wheels) */}
+              <div
+                className="edrive-car-drive pointer-events-none absolute"
+                style={{ left: '35.34%', top: '48.81%', width: '47.40%', height: '36.38%' }}
+              >
+                <div className="edrive-car-bounce relative h-full w-full">
+                  <img
+                    src="/edrive-hero-car.png"
+                    alt=""
+                    aria-hidden="true"
+                    className="block h-full w-full object-contain"
+                  />
+                  {/* Front Rotating Alloy Rim */}
+                  <div
+                    className="absolute overflow-hidden rounded-full"
+                    style={{ left: '48.04%', top: '64.07%', width: '8.32%', height: '28.81%' }}
+                  >
+                    <img
+                      src="/edrive-hero-wheel-front.png"
+                      alt=""
+                      aria-hidden="true"
+                      className="edrive-wheel-spin block h-full w-full object-cover"
+                    />
+                  </div>
+                  {/* Rear Rotating Alloy Rim */}
+                  <div
+                    className="absolute overflow-hidden rounded-full"
+                    style={{ left: '89.64%', top: '63.05%', width: '6.44%', height: '24.75%' }}
+                  >
+                    <img
+                      src="/edrive-hero-wheel-rear.png"
+                      alt=""
+                      aria-hidden="true"
+                      className="edrive-wheel-spin block h-full w-full object-cover"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Foreground Cone (car passes behind it) */}
+              <img
+                src="/edrive-hero-cone.png"
+                alt=""
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full object-contain object-bottom"
+              />
+            </div>
           </div>
         </div>
       </section>
