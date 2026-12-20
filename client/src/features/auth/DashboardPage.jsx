@@ -116,7 +116,7 @@ function OwnerDashboard({ user, data }) {
         subtitle="Owner overview across learners, enquiries, licences, collections, and school settings."
         actions={
           <Link to="/settings">
-            <Button variant="secondary" size="sm">
+            <Button variant="skew" size="sm">
               <Settings className="h-4 w-4" /> School Settings
             </Button>
           </Link>
@@ -262,7 +262,7 @@ function OfficeDashboard({ user, data }) {
         subtitle="Office desk: enquiries, follow-ups, enrollments, document verification, and RTO bookings."
         actions={
           <Link to="/enquiries">
-            <Button size="sm">
+            <Button variant="skew" size="sm">
               <PhoneIncoming className="h-4 w-4" /> Quick Add Enquiry
             </Button>
           </Link>
