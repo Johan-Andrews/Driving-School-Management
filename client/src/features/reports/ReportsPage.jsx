@@ -342,7 +342,7 @@ export function ReportsPage() {
           </select>
           <a
             href={`/api/v1/reports/export/${exportCode}`}
-            className="md-btn-spring inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="uiverse-nw-btn"
           >
             <Download className="h-3.5 w-3.5" />
             Export CSV
@@ -350,7 +350,7 @@ export function ReportsPage() {
           <button
             type="button"
             onClick={() => shareMut.mutate()}
-            className="md-btn-spring inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:shadow-md"
+            className="uiverse-pp-btn"
           >
             <Share2 className="h-3.5 w-3.5" />
             Create 72h Share Link
@@ -381,7 +381,7 @@ export function ReportsPage() {
                   setTo(end);
                 }
               }}
-              className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700"
+              className="uiverse-nw-btn"
             >
               {preset.label}
             </button>

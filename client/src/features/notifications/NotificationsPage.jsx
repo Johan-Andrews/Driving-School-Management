@@ -114,6 +114,13 @@ export function NotificationsPage() {
 
   return (
     <div className="space-y-6" style={{ animation: 'notifFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
+      {/*
+       * From Uiverse.io by nikk7007 - https://uiverse.io/nikk7007/nasty-wasp-56
+       * MIT License, Copyright (c) nikk7007 (Nikolas)
+       *
+       * From Uiverse.io by zanina-yassine - https://uiverse.io/zanina-yassine/perfect-penguin-77
+       * MIT License, Copyright (c) zanina-yassine (Yassine Zanina)
+       */}
       <style>{`
         @keyframes notifFadeUp {
           from { opacity: 0; transform: translateY(16px); }
@@ -127,8 +134,85 @@ export function NotificationsPage() {
           box-shadow: 0 12px 26px rgba(200,16,53,0.08);
           border-color: #E2D5CF;
         }
+        .uiverse-nw-btn {
+          --nw-color: #00A97F;
+          --nw-color2: rgb(10, 25, 30);
+          padding: 0.65em 1.25em;
+          background-color: transparent;
+          border-radius: 6px;
+          border: 0.3px solid var(--nw-color);
+          transition: .5s;
+          position: relative;
+          overflow: hidden;
+          cursor: pointer;
+          z-index: 1;
+          font-weight: 500;
+          font-size: 13px;
+          font-family: 'Roboto', 'Segoe UI', sans-serif;
+          text-transform: uppercase;
+          color: var(--nw-color);
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .uiverse-nw-btn::after, .uiverse-nw-btn::before {
+          content: '';
+          display: block;
+          height: 100%;
+          width: 100%;
+          transform: skew(90deg) translate(-50%, -50%);
+          position: absolute;
+          inset: 50%;
+          left: 25%;
+          z-index: -1;
+          transition: .5s ease-out;
+          background-color: var(--nw-color);
+        }
+        .uiverse-nw-btn::before {
+          top: -50%;
+          left: -25%;
+          transform: skew(90deg) rotate(180deg) translate(-50%, -50%);
+        }
+        .uiverse-nw-btn:hover::before { transform: skew(45deg) rotate(180deg) translate(-50%, -50%); }
+        .uiverse-nw-btn:hover::after { transform: skew(45deg) translate(-50%, -50%); }
+        .uiverse-nw-btn:hover { color: var(--nw-color2); }
+        .uiverse-nw-btn:active { filter: brightness(.7); transform: scale(.98); }
+        .uiverse-pp-btn {
+          min-width: 120px;
+          position: relative;
+          cursor: pointer;
+          padding: 12px 17px;
+          border: 0;
+          border-radius: 7px;
+          box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+          background: radial-gradient(ellipse at bottom, rgba(71, 81, 92, 1) 0%, rgba(11, 21, 30, 1) 45%);
+          color: rgba(255, 255, 255, 0.66);
+          font-size: 13px;
+          font-weight: 600;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          transition: all 1s cubic-bezier(0.15, 0.83, 0.66, 1);
+        }
+        .uiverse-pp-btn::before {
+          content: "";
+          width: 70%;
+          height: 1px;
+          position: absolute;
+          bottom: 0;
+          left: 15%;
+          background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 50%, rgba(255,255,255,0) 100%);
+          opacity: 0.2;
+          transition: all 1s cubic-bezier(0.15, 0.83, 0.66, 1);
+        }
+        .uiverse-pp-btn:hover:not(:disabled) {
+          color: rgba(255, 255, 255, 1);
+          transform: scale(1.1) translateY(-3px);
+        }
+        .uiverse-pp-btn:hover:not(:disabled)::before { opacity: 1; }
         @media (prefers-reduced-motion: reduce) {
-          .notif-card { transition: none !important; transform: none !important; }
+          .notif-card, .uiverse-nw-btn, .uiverse-pp-btn { transition: none !important; transform: none !important; }
         }
       `}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm">
@@ -144,7 +228,7 @@ export function NotificationsPage() {
             type="button"
             onClick={() => dispatchMut.mutate()}
             disabled={dispatchMut.isPending}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:bg-slate-50 active:scale-95 disabled:opacity-50"
+            className="uiverse-nw-btn disabled:opacity-50"
           >
             <Send className="h-4 w-4" />
             {dispatchMut.isPending ? 'Dispatching...' : 'Dispatch Queued'}
@@ -153,7 +237,7 @@ export function NotificationsPage() {
             type="button"
             onClick={() => runJobsMut.mutate()}
             disabled={runJobsMut.isPending}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-95 disabled:opacity-50"
+            className="uiverse-pp-btn disabled:opacity-50"
           >
             <Play className="h-4 w-4" />
             {runJobsMut.isPending ? 'Running...' : 'Run Reminder Jobs & Dispatch'}
@@ -362,7 +446,7 @@ export function NotificationsPage() {
             <button
               type="submit"
               disabled={saveTplMut.isPending}
-              className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+              className="uiverse-pp-btn disabled:opacity-50"
             >
               {saveTplMut.isPending ? 'Saving...' : 'Save Template (Owner)'}
             </button>

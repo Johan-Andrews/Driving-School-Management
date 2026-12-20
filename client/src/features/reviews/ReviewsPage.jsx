@@ -75,6 +75,10 @@ export function ReviewsPage() {
 
   return (
     <div className="space-y-6" style={{ animation: 'revFadeUp 0.5s cubic-bezier(0.22,1,0.36,1) both' }}>
+      {/*
+       * From Uiverse.io by zanina-yassine - https://uiverse.io/zanina-yassine/perfect-penguin-77
+       * MIT License, Copyright (c) zanina-yassine (Yassine Zanina)
+       */}
       <style>{`
         @keyframes revFadeUp {
           from { opacity: 0; transform: translateY(16px); }
@@ -88,8 +92,38 @@ export function ReviewsPage() {
           box-shadow: 0 14px 28px rgba(200,16,53,0.08);
           border-color: #F3C5CE;
         }
+        .uiverse-pp-btn {
+          min-width: 120px;
+          position: relative;
+          cursor: pointer;
+          padding: 12px 17px;
+          border: 0;
+          border-radius: 7px;
+          box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+          background: radial-gradient(ellipse at bottom, rgba(71, 81, 92, 1) 0%, rgba(11, 21, 30, 1) 45%);
+          color: rgba(255, 255, 255, 0.66);
+          font-size: 13px;
+          font-weight: 600;
+          transition: all 1s cubic-bezier(0.15, 0.83, 0.66, 1);
+        }
+        .uiverse-pp-btn::before {
+          content: "";
+          width: 70%;
+          height: 1px;
+          position: absolute;
+          bottom: 0;
+          left: 15%;
+          background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 50%, rgba(255,255,255,0) 100%);
+          opacity: 0.2;
+          transition: all 1s cubic-bezier(0.15, 0.83, 0.66, 1);
+        }
+        .uiverse-pp-btn:hover:not(:disabled) {
+          color: rgba(255, 255, 255, 1);
+          transform: scale(1.1) translateY(-3px);
+        }
+        .uiverse-pp-btn:hover:not(:disabled)::before { opacity: 1; }
         @media (prefers-reduced-motion: reduce) {
-          .rev-card { transition: none !important; transform: none !important; }
+          .rev-card, .uiverse-pp-btn { transition: none !important; transform: none !important; }
         }
       `}</style>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-[#F2E9E5] bg-gradient-to-r from-white to-[#FCE6DC]/45 p-5 shadow-sm transition hover:shadow-md">
@@ -139,7 +173,7 @@ export function ReviewsPage() {
               })
             }
             disabled={reqMut.isPending}
-            className="rounded-xl bg-gradient-to-r from-[#C81035] to-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md active:scale-95"
+            className="uiverse-pp-btn"
           >
             Send Review Request
           </button>

@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 
+/*
+ * From Uiverse.io by nikk7007 - https://uiverse.io/nikk7007/nasty-wasp-56
+ * MIT License, Copyright (c) nikk7007 (Nikolas)
+ *
+ * From Uiverse.io by zanina-yassine - https://uiverse.io/zanina-yassine/perfect-penguin-77
+ * MIT License, Copyright (c) zanina-yassine (Yassine Zanina)
+ */
 export function MemberDMotionStyles() {
   return (
     <style>{`
@@ -85,10 +92,89 @@ export function MemberDMotionStyles() {
       .jitter-toolbar {
         animation: jitterToolbarDrop 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
       }
+      .uiverse-nw-btn {
+        --nw-color: #00A97F;
+        --nw-color2: rgb(10, 25, 30);
+        padding: 0.55em 1.15em;
+        background-color: transparent;
+        border-radius: 6px;
+        border: 0.3px solid var(--nw-color);
+        transition: .5s;
+        position: relative;
+        overflow: hidden;
+        cursor: pointer;
+        z-index: 1;
+        font-weight: 500;
+        font-size: 12px;
+        font-family: 'Roboto', 'Segoe UI', sans-serif;
+        text-transform: uppercase;
+        color: var(--nw-color);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      .uiverse-nw-btn::after, .uiverse-nw-btn::before {
+        content: '';
+        display: block;
+        height: 100%;
+        width: 100%;
+        transform: skew(90deg) translate(-50%, -50%);
+        position: absolute;
+        inset: 50%;
+        left: 25%;
+        z-index: -1;
+        transition: .5s ease-out;
+        background-color: var(--nw-color);
+      }
+      .uiverse-nw-btn::before {
+        top: -50%;
+        left: -25%;
+        transform: skew(90deg) rotate(180deg) translate(-50%, -50%);
+      }
+      .uiverse-nw-btn:hover::before { transform: skew(45deg) rotate(180deg) translate(-50%, -50%); }
+      .uiverse-nw-btn:hover::after { transform: skew(45deg) translate(-50%, -50%); }
+      .uiverse-nw-btn:hover { color: var(--nw-color2); }
+      .uiverse-nw-btn:active { filter: brightness(.7); transform: scale(.98); }
+
+      .uiverse-pp-btn {
+        min-width: 120px;
+        position: relative;
+        cursor: pointer;
+        padding: 10px 17px;
+        border: 0;
+        border-radius: 7px;
+        box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+        background: radial-gradient(ellipse at bottom, rgba(71, 81, 92, 1) 0%, rgba(11, 21, 30, 1) 45%);
+        color: rgba(255, 255, 255, 0.66);
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 1s cubic-bezier(0.15, 0.83, 0.66, 1);
+      }
+      .uiverse-pp-btn::before {
+        content: "";
+        width: 70%;
+        height: 1px;
+        position: absolute;
+        bottom: 0;
+        left: 15%;
+        background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,1) 50%, rgba(255,255,255,0) 100%);
+        opacity: 0.2;
+        transition: all 1s cubic-bezier(0.15, 0.83, 0.66, 1);
+      }
+      .uiverse-pp-btn:hover:not(:disabled) {
+        color: rgba(255, 255, 255, 1);
+        transform: scale(1.1) translateY(-3px);
+      }
+      .uiverse-pp-btn:hover:not(:disabled)::before { opacity: 1; }
       @media (prefers-reduced-motion: reduce) {
         .md-animate-in, .md-float-slow, .md-bar-grow, .md-shimmer-bar::after, .jitter-clover, .jitter-toolbar { animation: none !important; }
         .md-reveal { opacity: 1 !important; transform: none !important; transition: none !important; }
-        .md-tilt-card, .md-btn-spring { transition: none !important; transform: none !important; }
+        .md-tilt-card, .md-btn-spring, .uiverse-nw-btn, .uiverse-pp-btn { transition: none !important; transform: none !important; }
       }
     `}</style>
   );
