@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -26,12 +27,14 @@ import {
   LoadingSpinner,
   PageHeader,
   PieChart,
+  Reveal,
 } from '../../shared/ui/index.jsx';
 import { formatDateIST, formatRupees, formatShortDate } from '../../shared/utils/format.js';
 
 const WEEKDAYS = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 function StatCard({ label, value, hint, icon: Icon, accent = 'crimson', to }) {
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const iconBg = {
     crimson: 'bg-[#FDE8EC] text-[#C81035]',
     peach: 'bg-[#FCE6DC] text-[#A30C2A]',
@@ -39,21 +42,45 @@ function StatCard({ label, value, hint, icon: Icon, accent = 'crimson', to }) {
     neutral: 'bg-[#F3EFED] text-[#171717]',
   };
 
+  function handleMove(e) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width - 0.5;
+    const y = (e.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ rx: (-y * 7).toFixed(2), ry: (x * 7).toFixed(2) });
+  }
+
+  function handleLeave() {
+    setTilt({ rx: 0, ry: 0 });
+  }
+
   const content = (
-    <Card className="h-full border-l-4 border-l-[#C81035] transition hover:-translate-y-0.5 hover:shadow-md">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#666666]">{label}</div>
-          <div className="mt-1.5 text-2xl font-extrabold text-[#171717]">{value}</div>
-          {hint && <div className="mt-1 text-xs text-[#666666]">{hint}</div>}
+    <div
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      className="edrive-perspective h-full"
+    >
+      <div
+        style={{
+          transform: `rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+          transition: 'transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease',
+        }}
+        className="group edrive-preserve-3d h-full rounded-2xl border-l-4 border-l-[#C81035] bg-white p-5 edrive-card-shadow hover:shadow-lg sm:p-6"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-[#666666]">{label}</div>
+            <div className="mt-1.5 text-2xl font-extrabold text-[#171717] transition-transform duration-200 group-hover:translate-x-0.5">{value}</div>
+            {hint && <div className="mt-1 text-xs text-[#666666]">{hint}</div>}
+          </div>
+          {Icon && (
+            <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl transition-all duration-200 group-hover:scale-110 group-hover:bg-[#C81035] group-hover:text-white ${iconBg[accent] || iconBg.crimson}`}>
+              <Icon className="h-5 w-5" />
+            </span>
+          )}
         </div>
-        {Icon && (
-          <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${iconBg[accent] || iconBg.crimson}`}>
-            <Icon className="h-5 w-5" />
-          </span>
-        )}
       </div>
-    </Card>
+    </div>
   );
 
   return to ? <Link to={to} className="block h-full">{content}</Link> : content;
@@ -63,10 +90,10 @@ function QuickLink({ to, icon: Icon, label, description }) {
   return (
     <Link
       to={to}
-      className="flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3.5 edrive-card-shadow transition hover:-translate-y-0.5 hover:ring-1 hover:ring-[#C81035]/30"
+      className="group flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3.5 edrive-card-shadow transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:ring-1 hover:ring-[#C81035]/30"
     >
       <div className="flex items-center gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FCE6DC] text-[#C81035]">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#FCE6DC] text-[#C81035] transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
           <Icon className="h-4 w-4" />
         </span>
         <div>
@@ -74,7 +101,7 @@ function QuickLink({ to, icon: Icon, label, description }) {
           {description && <div className="text-xs text-[#666666]">{description}</div>}
         </div>
       </div>
-      <ArrowRight className="h-4 w-4 shrink-0 text-[#C81035]" />
+      <ArrowRight className="h-4 w-4 shrink-0 text-[#C81035] transition-transform duration-200 group-hover:translate-x-1" />
     </Link>
   );
 }
@@ -96,7 +123,7 @@ function OwnerDashboard({ user, data }) {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="edrive-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Collections (Month)"
           value={formatRupees(counts.collections_month_paise)}
@@ -242,7 +269,7 @@ function OfficeDashboard({ user, data }) {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="edrive-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Open Enquiries"
           value={counts.open_enquiries}
@@ -466,7 +493,7 @@ function InstructorDashboard({ user, data }) {
       </div>
 
       {/* KPI Strip */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="edrive-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
           label="Today's Lessons"
           value={counts.today_lessons}
@@ -501,8 +528,8 @@ function InstructorDashboard({ user, data }) {
       </div>
 
       {/* Visual Pie Charts + Skill Ratings */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card>
+      <Reveal className="grid gap-5 lg:grid-cols-3">
+        <Card tilt>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-[#171717]">Lessons by Status</h2>
             <Badge color="crimson">Pie Chart</Badge>
@@ -510,7 +537,7 @@ function InstructorDashboard({ user, data }) {
           <PieChart data={lessonPieData} centerLabel="Lessons" emptyText="No lessons recorded yet" />
         </Card>
 
-        <Card>
+        <Card tilt>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-[#171717]">Sessions by Vehicle</h2>
             <Badge color="peach">Pie Chart</Badge>
@@ -518,7 +545,7 @@ function InstructorDashboard({ user, data }) {
           <PieChart data={vehiclePieData} centerLabel="Sessions" emptyText="No vehicle sessions yet" />
         </Card>
 
-        <Card>
+        <Card tilt>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-[#171717]">Top Skill Ratings</h2>
             <Link to="/progress" className="text-xs font-semibold text-[#C81035] hover:underline">
@@ -539,7 +566,7 @@ function InstructorDashboard({ user, data }) {
                   </div>
                   <div className="h-2 overflow-hidden rounded-full bg-[#FCE6DC]">
                     <div
-                      className="h-full rounded-full bg-[#C81035]"
+                      className="h-full rounded-full bg-[#C81035] transition-all duration-500"
                       style={{ width: `${Math.min(100, (Number(sk.avg_rating) / 5) * 100)}%` }}
                     />
                   </div>
@@ -548,7 +575,7 @@ function InstructorDashboard({ user, data }) {
             </div>
           )}
         </Card>
-      </div>
+      </Reveal>
 
       {/* Executable Instructor Workspace Links (per AGENTS.md) */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -699,7 +726,7 @@ function LearnerParentDashboard({ user, data }) {
       {learners.length === 0 ? (
         <EmptyState
           title="No learner profile linked"
-          description="Please contact the E-Drive office to link your learner profile."
+          description="Please contact the FirstGear office to link your learner profile."
         />
       ) : (
         learners.map(({ learner, enrollments, upcomingLessons, recentNotes, licence, balance, readiness }) => (
@@ -723,7 +750,7 @@ function LearnerParentDashboard({ user, data }) {
               </Link>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="edrive-stagger grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
                 label="Course Progress"
                 value={

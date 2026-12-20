@@ -98,16 +98,22 @@ export function DataTable({
 
   return (
     <Card className="overflow-hidden p-0 sm:p-0">
-      {/* Top-left Search Bar */}
+      {/* Top-left Animated Expanding Search Pill */}
       <div className="flex items-center justify-between gap-3 border-b border-[#F2E9E5] bg-[#FFFDFC] px-4 py-3">
-        <div className="flex items-center gap-2">
+        <div
+          className={`edrive-search-pill relative flex h-10 items-center overflow-hidden rounded-full border ${
+            searchOpen || searchTerm
+              ? 'w-64 border-[#C81035]/40 bg-white pr-3 shadow-sm ring-2 ring-[#C81035]/10 sm:w-80'
+              : 'w-10 border-[#E8DAD4] bg-white hover:border-[#C81035] hover:shadow-sm'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setSearchOpen((v) => !v)}
-            className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition ${
+            className={`inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition-all duration-200 ${
               searchOpen || searchTerm
-                ? 'bg-[#C81035] text-white shadow-sm'
-                : 'bg-[#FCE6DC] text-[#C81035] hover:bg-[#F5CBB8]'
+                ? 'ml-0.5 text-[#C81035]'
+                : 'text-[#666666] hover:scale-110 hover:text-[#C81035]'
             }`}
             aria-label="Toggle table search"
             title="Search table"
@@ -115,27 +121,26 @@ export function DataTable({
             <Search className="h-4 w-4" />
           </button>
 
-          {searchOpen && (
-            <div className="relative flex items-center">
-              <input
-                ref={inputRef}
-                type="text"
-                value={searchTerm}
-                onChange={handleSearchChange}
-                placeholder={searchPlaceholder}
-                className="w-56 rounded-full border border-[#E6DCD7] bg-white py-1.5 pl-3.5 pr-8 text-sm text-[#171717] placeholder:text-[#999999] focus:border-[#C81035] focus:outline-none focus:ring-2 focus:ring-[#C81035]/15 sm:w-72"
-              />
-              {searchTerm && (
-                <button
-                  type="button"
-                  onClick={clearSearch}
-                  className="absolute right-2.5 cursor-pointer text-[#888888] hover:text-[#C81035]"
-                  aria-label="Clear search"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
+          <input
+            ref={inputRef}
+            type="text"
+            value={searchTerm}
+            onChange={handleSearchChange}
+            placeholder={searchPlaceholder}
+            tabIndex={searchOpen || searchTerm ? 0 : -1}
+            className={`w-full bg-transparent text-sm text-[#171717] placeholder:text-[#999999] focus:outline-none transition-opacity duration-200 ${
+              searchOpen || searchTerm ? 'opacity-100 pl-1 pr-6' : 'pointer-events-none opacity-0 w-0'
+            }`}
+          />
+          {searchTerm && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="absolute right-2.5 cursor-pointer rounded-full p-0.5 text-[#888888] transition hover:bg-[#FCE6DC] hover:text-[#C81035]"
+              aria-label="Clear search"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
           )}
         </div>
 
@@ -194,8 +199,12 @@ export function DataTable({
                 </td>
               </tr>
             ) : (
-              pagedRows.map((row) => (
-                <tr key={rowKey(row)} className="transition hover:bg-[#FCE6DC]/20">
+              pagedRows.map((row, idx) => (
+                <tr
+                  key={rowKey(row)}
+                  style={{ animationDelay: `${Math.min(idx * 25, 250)}ms` }}
+                  className="edrive-row-in transition-colors duration-150 hover:bg-[#FCE6DC]/35"
+                >
                   {columns.map((col) => (
                     <td key={col.key} className={`px-4 py-3 ${col.cellClassName || ''}`}>
                       {col.render ? col.render(row) : row[col.key] ?? '—'}
