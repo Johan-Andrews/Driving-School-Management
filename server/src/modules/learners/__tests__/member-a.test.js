@@ -182,10 +182,16 @@ describe('Member A modules: auth, users, learners, enquiries, enrollments, licen
       vehicleType: 'car',
       interestedCourseId: 2,
       pickupArea: 'Aundh',
+      preferredSlotNote: 'Morning 7-8 AM',
+      enquiryDate: '2026-12-18 10:00:00',
       notes: 'Prefers morning slot',
     });
     expect(enqRes.status).toBe(201);
     const { enquiryId, learner } = enqRes.body.data;
+
+    const statsRes = await staff.get('/api/v1/enquiries/stats');
+    expect(statsRes.status).toBe(200);
+    expect(statsRes.body.data.phone_call_enquiries).toBeGreaterThanOrEqual(1);
 
     // Lost without reason rejected
     const lostFail = await staff.patch(`/api/v1/enquiries/${enquiryId}`).send({ status: 'lost' });

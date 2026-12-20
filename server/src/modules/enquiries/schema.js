@@ -12,9 +12,11 @@ export const publicEnquirySchema = z.object({
   hasLl: z.boolean().optional().default(false),
   pickupArea: z.string().trim().max(120).optional(),
   pickupAddress: z.string().trim().max(200).optional(),
+  preferredSlotNote: z.string().trim().max(200).optional().nullable(),
   prefersFemaleInstructor: z.boolean().optional().default(false),
   notes: z.string().trim().max(500).optional(),
   source: z.enum(sources).optional().default('website'),
+  enquiryDate: z.string().max(32).optional().nullable(),
   nextFollowUpAt: z.string().max(32).optional().nullable(),
   assignedTo: z.coerce.number().int().positive().optional().nullable(),
 });

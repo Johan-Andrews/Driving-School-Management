@@ -5,6 +5,14 @@ export function listCourses(_req, res) {
   return ok(res, service.listActiveCourses());
 }
 
+export function getStats(_req, res, next) {
+  try {
+    return ok(res, service.getStats());
+  } catch (err) {
+    next(err);
+  }
+}
+
 export function submitPublicEnquiry(req, res, next) {
   try {
     return created(res, service.submitEnquiry(req.body, null));
